@@ -10,16 +10,16 @@
 <title>PlaylistManager</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#121212;color:#fff;font:16px system-ui;padding:calc(24px + env(safe-area-inset-top)) 18px calc(155px + env(safe-area-inset-bottom))}button,input{font:inherit}button{border:0;color:white;background:#292929;border-radius:24px;padding:12px;cursor:pointer}button:disabled{opacity:.5}button.active,#import{background:#1ed760;color:#111}h1{font-size:32px;margin:8px 0 20px}.version,#status,small{color:#aaa;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}#search{width:100%;padding:14px;border:0;border-radius:10px;background:#292929;color:white;margin-top:8px}#list{display:grid;gap:8px;margin-top:20px}.song{display:flex;align-items:center;gap:4px}.song>button:not(.track){background:transparent;color:#aaa;padding:10px}.track{flex:1;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border-radius:8px;min-width:0;padding:6px}.track>span:last-child{min-width:0;overflow-wrap:anywhere}.track small{display:block;margin-top:4px}.cover{position:relative;display:grid;place-items:center;width:56px;height:56px;flex:0 0 56px;background:#303030;border-radius:5px;overflow:hidden;color:#aaa}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}footer{position:fixed;z-index:3;bottom:0;left:0;right:0;background:#121212;padding:0 8px env(safe-area-inset-bottom)}#mini{display:flex;align-items:center;gap:10px;background:#303030;border-radius:10px;padding:8px}#mini .cover{width:44px;height:44px;flex-basis:44px}#openPlayer{flex:1;min-width:0;text-align:left;background:transparent;padding:4px;overflow-wrap:anywhere}#miniArtist,#nowArtist{display:block;color:#bbb;font-size:13px}nav{display:flex;justify-content:space-around;padding:8px 0}nav button{background:transparent;color:#aaa;font-size:13px;flex:1}nav button.selected{color:white}nav span{display:block;font-size:23px;margin-bottom:3px}#progress{height:2px;background:#555;margin:0 10px}#progressFill{height:100%;width:0;background:white}#player{position:fixed;inset:0;z-index:5;background:linear-gradient(#343d36,#121212 80%);overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:18px}#player[hidden]{display:none}.playerHeader{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:480px}.playerHeader button{background:transparent;font-size:25px}#nowCover{width:min(100%,380px,45vh);height:auto;aspect-ratio:1;flex:none;box-shadow:0 12px 30px #0005;font-size:64px}#details,#timeline,#controls{width:100%;max-width:480px}#now{font-size:25px;overflow-wrap:anywhere}#nowArtist{font-size:16px;margin-top:5px}#seek{width:100%;accent-color:#1ed760}#time{color:#bbb;font-size:13px}#controls{display:flex;justify-content:space-between;align-items:center;gap:4px}#controls button{background:transparent;font-size:20px}#controls button.active{color:#1ed760}#controls #play{background:white;color:black;width:64px;height:64px;font-size:28px}#miniPlay,#miniNext{background:transparent;font-size:20px;padding:8px}button:focus-visible{outline:2px solid #1ed760}body.playerOpen{overflow:hidden}
-</style>
+#collections{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#collections button{display:flex;align-items:center;gap:6px;font-size:13px}.playlistCover{width:25px;height:25px;flex-basis:25px}.song button.liked,#nowLike.liked{color:#1ed760}#nowLike{float:right;font-size:24px;background:transparent} .song>button:not(.track){padding:7px}</style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.3</div>
+<div class="version">PlaylistManager · v0.4</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Find covers</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
 <p id="status" role="status">Loading library…</p>
 <input id="search" placeholder="Search songs, artists or albums" aria-label="Search library">
-<main id="list"></main>
+<div id="collections" aria-label="Playlists"></div><main id="list"></main>
 <footer>
 <div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
 <div id="progress"><div id="progressFill"></div></div>
@@ -28,12 +28,12 @@
 <section id="player" hidden aria-label="Now Playing">
 <div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><span>♫</span></div>
 <span id="nowCover" class="cover">♫</span>
-<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small></div>
+<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><button id="nowLike" aria-label="Like current song">♡</button></div>
 <div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
 <audio id="audio" preload="metadata"></audio>
-<script src="app.js?v=030"></script>
+<script src="app.js?v=040"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');
@@ -43,7 +43,7 @@
  get('closePlayer').onclick=()=>show(false);
  get('miniPlay').onclick=()=>get('play').click();
  get('miniNext').onclick=()=>get('next').click();
- get('libraryNav').onclick=()=>{get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
+ get('libraryNav').onclick=()=>{if(typeof choose==='function')choose('all');get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
  get('searchNav').onclick=()=>{get('heading').textContent='Search';get('libraryNav').classList.remove('selected');get('searchNav').classList.add('selected');window.scrollTo(0,0);get('search').focus()};
  function sync(){get('miniTitle').textContent=get('now').textContent;get('miniArtist').textContent=get('nowArtist').textContent;get('miniCover').replaceChildren(...Array.from(get('nowCover').childNodes,n=>n.cloneNode(true)))}
  new MutationObserver(sync).observe(get('details'),{childList:true,subtree:true,characterData:true});
