@@ -8,24 +8,45 @@ req.onerror=()=>status(err(req.error));
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade()}catch(e){status(err(e))}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.1`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
 function tags(buffer){const b=new Uint8Array(buffer), out={};if(b.length<10||String.fromCharCode(...b.subarray(0,3))!=='ID3')return out;const v=b[3];if(v!==3&&v!==4)return out;if(b[5]&128)return out;const end=Math.min(b.length,10+syncsafe(b,6));let p=10;const view=new DataView(buffer);if(b[5]&64){if(p+4>end)return out;p+=v===4?syncsafe(b,p):4+view.getUint32(p)}while(p+10<=end){const id=String.fromCharCode(...b.subarray(p,p+4));if(!/^[A-Z0-9]{4}$/.test(id))break;const n=v===4?syncsafe(b,p+4):view.getUint32(p+4);const flags=b[p+9];p+=10;if(!n||p+n>end)break;const f=b.subarray(p,p+n);p+=n;if(flags)continue;try{const key={TIT2:'name',TPE1:'artist',TALB:'album'}[id];if(key)out[key]=text(f.subarray(1),f[0]);if(id==='APIC'&&f.length>5){let q=1;while(q<f.length&&f[q])q++;const mime=text(f.subarray(1,q),0);q+=2;const wide=f[0]===1||f[0]===2;while(q<f.length&&(wide?(f[q]!==0||f[q+1]!==0):f[q]!==0))q+=wide?2:1;q+=wide?2:1;if(q<f.length&&f.length-q<5000000&&/^image\/(jpeg|png|webp)$/i.test(mime)){out.cover=f.slice(q).buffer;out.coverType=mime}}}catch(e){console.warn(e)}}return out}
-function cover(el,s){el.replaceChildren();el.textContent='♫';if(!s)return;let src;if(s.cover){src=URL.createObjectURL(new Blob([s.cover],{type:s.coverType||'image/jpeg'}))}else if(s.artwork&&/^https:\/\//.test(s.artwork))src=s.artwork;if(src){const img=document.createElement('img');img.alt='';img.onload=img.onerror=()=>{if(s.cover)URL.revokeObjectURL(src);if(!img.naturalWidth)img.remove()};img.src=src;el.append(img)}}
+function cover(el,s){el.replaceChildren();el.textContent='♫';if(!s)return;let src;if(s.artwork&&/^https:\/\//.test(s.artwork))src=s.artwork;else if(s.cover){src=URL.createObjectURL(new Blob([s.cover],{type:s.coverType||'image/jpeg'}))}else if(s.artwork&&/^https:\/\//.test(s.artwork))src=s.artwork;if(src){const img=document.createElement('img');img.alt='';img.onload=img.onerror=()=>{if(src.startsWith('blob:'))URL.revokeObjectURL(src);if(!img.naturalWidth)img.remove()};img.src=src;el.append(img)}}
 function now(s){$('now').textContent=s?.name||'Choose a song';if($('nowArtist'))$('nowArtist').textContent=s?.artist||'';if($('nowCover'))cover($('nowCover'),s)}
 function render(){collectionUI();syncHeart();const list=$('list');list.replaceChildren();const q=$('search').value.toLowerCase();for(const s of scope().filter(s=>[s.name,s.artist,s.album].join(' ').toLowerCase().includes(q))){const row=document.createElement('div');row.className='song';const b=document.createElement('button');b.className='track';const art=document.createElement('span');art.className='cover';cover(art,s);const info=document.createElement('span');const title=document.createElement('strong');title.textContent=s.name;const sub=document.createElement('small');sub.textContent=[s.artist||'Unknown artist',s.album].filter(Boolean).join(' · ');info.append(title,sub);b.append(art,info);b.onclick=()=>{queue=scope().map(x=>x.id);load(s)};const edit=document.createElement('button');edit.textContent='⋯';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>songMenu(s);const del=document.createElement('button');del.textContent='×';del.onclick=async()=>{if(busy||!confirm('Remove this song?'))return;try{await store(o=>o.delete(s.id));collections.likes=collections.likes.filter(id=>id!==s.id);for(const p of collections.lists)p.ids=p.ids.filter(id=>id!==s.id);persist();if(current===s.id){a.pause();a.removeAttribute('src');a.load();current=null;if(url)URL.revokeObjectURL(url);now(null)}await refresh()}catch(e){status(err(e))}};const heart=document.createElement("button");heart.textContent=collections.likes.includes(s.id)?"♥":"♡";heart.classList.toggle("liked",collections.likes.includes(s.id));heart.setAttribute("aria-label","Toggle liked song");heart.onclick=()=>like(s);row.append(b,heart,edit,del);list.append(row)}}
 async function upgrade(){busy=true;$('import').disabled=true;try{for(const s of songs){if(s.metadataVersion)continue;const buffer=s.buffer||await s.blob.arrayBuffer();await save({...s,...tags(buffer),metadataVersion:1})}await refresh()}finally{busy=false;$('import').disabled=false}}
-async function editSong(s){if(busy)return;const name=prompt('Song title',s.name);if(name===null)return;const artist=prompt('Artist',s.artist||'');if(artist===null)return;const album=prompt('Album',s.album||'');if(album===null)return;try{const updated={...s,name:name.trim()||s.name,artist,album,metadataVersion:1};await save(updated);await refresh();if(current===s.id)now(updated)}catch(e){status(err(e))}}
+function hdArtwork(url){return url.replace(/\/\d+x\d+bb(?=\.)/, '/1000x1000bb')}
+async function editSong(s){
+ if(busy)return;
+ const name=prompt('Song title',s.name);if(name===null)return;
+ const artist=prompt('Artist',s.artist||'');if(artist===null)return;
+ const album=prompt('Album (optional)',s.album||'');if(album===null)return;
+ busy=true;$('import').disabled=true;$('artwork').disabled=true;
+ try{
+ let updated={...s,name:name.trim()||s.name,artist:artist.trim(),album:album.trim(),metadataVersion:1};
+ await save(updated);await refresh();if(current===s.id)now(updated);
+ if(!confirm('Search iTunes for HD artwork using this title and artist?'))return;
+ status('Searching for '+updated.name);
+ const data=await lookup({...updated,album:''});
+ const norm=x=>(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const results=(data.results||[]).filter(r=>r.artworkUrl100);
+ const hit=results.find(r=>norm(r.trackName)===norm(updated.name)&&(!updated.artist||norm(r.artistName)===norm(updated.artist)));
+ let selected=hit;
+ if(!selected&&results.length){const choices=results.slice(0,8);const answer=prompt('Choose a cover (number), or cancel:\n'+choices.map((r,i)=>`${i+1}. ${r.trackName} — ${r.artistName} (${r.collectionName||''})`).join('\n'));if(answer!==null)selected=choices[Number(answer)-1]}
+ if(!selected){status('Metadata saved. No cover selected.');return}
+ updated={...updated,artwork:hdArtwork(selected.artworkUrl100)};await save(updated);await refresh();if(current===s.id)now(updated);status('Song information and HD cover saved.');
+ }catch(e){status(err(e))}finally{busy=false;$('import').disabled=false;$('artwork').disabled=false}
+}
 // iTunes search uses JSONP in browsers; only title/artist/album are sent, never audio.
 function lookup(s){return new Promise((resolve,reject)=>{const cb='art_'+Math.random().toString(36).slice(2);const script=document.createElement('script');let timer;const done=(e,data)=>{clearTimeout(timer);script.remove();delete window[cb];e?reject(e):resolve(data)};window[cb]=data=>done(null,data);script.onerror=()=>done(new Error('Artwork service unavailable'));timer=setTimeout(()=>done(new Error('Artwork lookup timed out')),10000);script.src='https://itunes.apple.com/search?entity=song&limit=15&term='+encodeURIComponent([s.artist,s.name,s.album].filter(Boolean).join(' '))+'&callback='+cb;document.head.append(script)})}
 if($('artwork'))$('artwork').onclick=async()=>{
  if(!db){status('Library is still loading');return}
  if(busy){status('Library is busy. Try again shortly.');return}
- const pending=songs.filter(s=>!s.cover&&!s.artwork);
+ const pending=songs.filter(s=>!s.cover||s.artwork);
  if(!pending.length){status('No missing covers to search for');return}
- if(!confirm('Search iTunes for missing covers? Only song metadata is sent to Apple.'))return;
+ if(!confirm('Search iTunes for missing covers and upgrade existing online covers? Only song metadata is sent to Apple.'))return;
  busy=true;$('import').disabled=true;$('artwork').disabled=true;
  let found=0,failed=0,unmatched=0,lastError='';
  const norm=x=>(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -37,7 +58,7 @@ if($('artwork'))$('artwork').onclick=async()=>{
  const data=await lookup({...s,name:cleaned,album:''});
  const results=data.results||[];
  const hit=results.find(r=>r.artworkUrl100&&(!s.artist||norm(r.artistName)===norm(s.artist))&&(norm(r.trackName)===norm(cleaned)||norm(r.artistName+r.trackName)===norm(cleaned)||norm(r.trackName+r.artistName)===norm(cleaned)));
- if(hit){await save({...s,artwork:hit.artworkUrl100});found++}else unmatched++;
+ if(hit){await save({...s,artwork:hdArtwork(hit.artworkUrl100)});found++}else unmatched++;
  }catch(e){failed++;lastError=e.message||String(e)}
  }
  await refresh();now(songs.find(s=>s.id===current));
@@ -59,5 +80,5 @@ function syncHeart(){const b=$('nowLike');if(b){b.textContent=collections.likes.
 function choose(v){view=v;$('search').value='';render();window.scrollTo(0,0)}
 function createList(){const name=prompt('Playlist name');if(!name?.trim())return;const p={id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[]};collections.lists.push(p);persist();choose(p.id)}
 function collectionUI(){const el=$('collections');if(!el)return;el.replaceChildren();function button(label,fn,selected=false){const b=document.createElement('button');b.textContent=label;b.onclick=fn;if(selected)b.classList.add('active');el.append(b);return b}button('All songs',()=>choose('all'),view==='all');button('♥ Liked Songs',()=>choose('likes'),view==='likes');for(const p of collections.lists){const b=button(p.name,()=>choose(p.id),view===p.id);const s=p.ids.map(id=>songs.find(x=>x.id===id)).find(x=>x&&(x.cover||x.artwork));if(s){const art=document.createElement('span');art.className='cover playlistCover';cover(art,s);b.prepend(art)}}button('+ Playlist',createList);const p=collections.lists.find(x=>x.id===view);if(p){button('Rename',()=>{const n=prompt('Playlist name',p.name);if(n?.trim()){p.name=n.trim();persist();render()}});button('Delete playlist',()=>{if(confirm('Delete playlist only?')){collections.lists=collections.lists.filter(x=>x!==p);persist();choose('all')}})}if(view!=='all')button('▶ Play',()=>{queue=scope().map(s=>s.id);load(scope()[0])});}
-function songMenu(s){const options=['1. Edit metadata',...collections.lists.map((p,i)=>`${i+2}. ${p.ids.includes(s.id)?'Remove from':'Add to'} ${p.name}`),`${collections.lists.length+2}. Create playlist with song`];const answer=prompt(options.join('\n'),'1');if(answer===null)return;const n=Number(answer);if(n===1){editSong(s);return}if(n===collections.lists.length+2){const name=prompt('Playlist name');if(name?.trim()){collections.lists.push({id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[s.id]});persist();render()}return}const p=collections.lists[n-2];if(p){p.ids=p.ids.includes(s.id)?p.ids.filter(id=>id!==s.id):[...p.ids,s.id];persist();render()}}
+function songMenu(s){const options=['1. Edit metadata / find HD cover',...collections.lists.map((p,i)=>`${i+2}. ${p.ids.includes(s.id)?'Remove from':'Add to'} ${p.name}`),`${collections.lists.length+2}. Create playlist with song`];const answer=prompt(options.join('\n'),'1');if(answer===null)return;const n=Number(answer);if(n===1){editSong(s);return}if(n===collections.lists.length+2){const name=prompt('Playlist name');if(name?.trim()){collections.lists.push({id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[s.id]});persist();render()}return}const p=collections.lists[n-2];if(p){p.ids=p.ids.includes(s.id)?p.ids.filter(id=>id!==s.id):[...p.ids,s.id];persist();render()}}
 if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
