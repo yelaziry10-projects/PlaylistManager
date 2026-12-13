@@ -1,1 +1,251 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#121212"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><title>PlaylistManager</title><style>*{box-sizing:border-box}body{margin:0;background:#121212;color:white;font:16px system-ui;padding:24px 18px 210px}h1{font-size:28px}button,input{font:inherit}button{background:#292929;color:white;border:0;border-radius:24px;padding:12px;cursor:pointer}button.active,#import{background:#1ed760;color:#111}#list{display:grid;gap:8px;margin-top:20px}.song{display:flex;align-items:center;gap:10px}.song>button:first-child{flex:1;text-align:left;border-radius:8px;overflow-wrap:anywhere}.song small{display:block;color:#aaa}footer{position:fixed;bottom:0;left:0;right:0;background:#242424;padding:16px 18px calc(16px + env(safe-area-inset-bottom));text-align:center}#seek{width:100%;accent-color:#1ed760}#controls{display:flex;justify-content:center;gap:8px}#status{color:#aaa}#now{overflow-wrap:anywhere}</style><h1>Your Library</h1><button id="import">+ Import music</button><input id="files" type="file" accept="audio/*,.mp3" multiple hidden><p id="status" role="status">Loading library…</p><input id="search" placeholder="Search songs" style="width:100%;padding:12px;border-radius:8px;border:0"><main id="list"></main><footer><strong id="now">Choose a song</strong><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div><div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div></footer><audio id="audio" preload="metadata"></audio><script src="app.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<title>PlaylistManager</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #121212;
+    color: white;
+    font: 16px system-ui;
+    padding: 24px 18px 260px;
+}
+
+h1 {
+    font-size: 28px;
+}
+
+button, input {
+    font: inherit;
+}
+
+button {
+    background: #292929;
+    color: white;
+    border: 0;
+    border-radius: 24px;
+    padding: 12px;
+    cursor: pointer;
+}
+
+button.active, #import {
+    background: #1ed760;
+    color: #111;
+}
+
+#artwork {
+    margin-left: 6px;
+    font-size: 14px;
+}
+
+#list {
+    display: grid;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.song {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.song > button:first-child {
+    flex: 1;
+    text-align: left;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.song small {
+    display: block;
+    color: #aaa;
+}
+
+.track {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.track > span:last-child {
+    min-width: 0;
+}
+
+.cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    background: #393939;
+    border-radius: 6px;
+    overflow: hidden;
+    color: #aaa;
+}
+
+.cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #242424;
+    padding: 16px 18px calc(16px + env(safe-area-inset-bottom));
+    text-align: center;
+}
+
+#nowRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+}
+
+#nowArtist {
+    display: block;
+    color: #aaa;
+    font-size: 13px;
+}
+
+#seek {
+    width: 100%;
+    accent-color: #1ed760;
+}
+
+#controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+#status {
+    color: #aaa;
+}
+
+#now {
+    overflow-wrap: anywhere;
+}
+
+#search {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 0;
+}
+
+.version {
+    color: #777;
+    font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Your Library</h1>
+
+<p class="version">PlaylistManager v0.2.2</p>
+
+<button id="import">+ Import music</button>
+<button id="artwork">Find covers</button>
+
+<input
+    id="files"
+    type="file"
+    accept="audio/*,.mp3"
+    multiple
+    hidden
+>
+
+<p id="status" role="status">
+    Loading library…
+</p>
+
+<input
+    id="search"
+    placeholder="Search songs, artists or albums"
+>
+
+<main id="list"></main>
+
+<footer>
+
+    <div id="nowRow">
+
+        <span id="nowCover" class="cover">
+            ♫
+        </span>
+
+        <div>
+            <strong id="now">Choose a song</strong>
+            <small id="nowArtist"></small>
+        </div>
+
+    </div>
+
+    <input
+        id="seek"
+        type="range"
+        min="0"
+        max="100"
+        value="0"
+        aria-label="Playback position"
+    >
+
+    <div id="time">0:00 / 0:00</div>
+
+    <div id="controls">
+
+        <button id="shuffle" aria-label="Shuffle">
+            ⤨
+        </button>
+
+        <button id="prev" aria-label="Previous">
+            ◀◀
+        </button>
+
+        <button id="play" aria-label="Play or pause">
+            ▶
+        </button>
+
+        <button id="next" aria-label="Next">
+            ▶▶
+        </button>
+
+        <button id="repeat" aria-label="Repeat">
+            ↻
+        </button>
+
+    </div>
+
+</footer>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script src="app.js?v=022"></script>
+
+</body>
+</html>
