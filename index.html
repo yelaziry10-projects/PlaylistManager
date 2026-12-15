@@ -13,7 +13,7 @@
 #collections{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#collections button{display:flex;align-items:center;gap:6px;font-size:13px}.playlistCover{width:25px;height:25px;flex-basis:25px}.song button.liked,#nowLike.liked{color:#1ed760}#nowLike{float:right;font-size:24px;background:transparent} .song>button:not(.track){padding:7px}</style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.4.3</div>
+<div class="version">PlaylistManager · v0.4.4</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -33,7 +33,7 @@
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
 <audio id="audio" preload="metadata"></audio>
-<script src="app.js?v=043"></script>
+<script src="app.js?v=044"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');

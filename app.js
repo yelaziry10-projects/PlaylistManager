@@ -8,7 +8,7 @@ req.onerror=()=>status(err(req.error));
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade()}catch(e){status(err(e))}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.3`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.4`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
@@ -17,7 +17,9 @@ function sized(u,n){return u.replace(/\/\d+x\d+bb(?=\.)/,`/${n}x${n}bb`)}
 function cover(el,s){el.replaceChildren();el.textContent='♫';if(!s)return;const big=el.id==='nowCover';const sources=[];if(s.customCover)sources.push(s.customCover);if(s.artworkCache)sources.push(s.artworkCache);if(s.artwork&&/^https:\/\//.test(s.artwork))sources.push(...(big?[1000,600,300,100]:[160,300,100]).map(n=>sized(s.artwork,n)));if(s.cover)sources.push(new Blob([s.cover],{type:s.coverType||'image/jpeg'}));const img=document.createElement('img');img.alt='';img.style.visibility='hidden';img.decoding='async';el.append(img);let i=0;function next(){if(img.parentNode!==el)return;if(i>=sources.length){img.remove();return}const v=sources[i++], local=v instanceof Blob, src=local?URL.createObjectURL(v):v;img.onload=()=>{if(local)URL.revokeObjectURL(src);img.style.visibility='visible'};img.onerror=()=>{if(local)URL.revokeObjectURL(src);next()};img.src=src}next()}
 function cleanSong(s){let name=s.name.replace(/^\d+\s*[-.]\s*/, '').replace(/\s*[\[(](?:official|audio|video|lyrics|hd|4k|visualizer)[^\])]*[\])]/gi,'').trim();let artist=s.artist||'';if(/^unknown artist$/i.test(artist))artist='';const parts=name.split(/\s+[-–—]\s+/);if(parts.length>1&&(!artist||normArt(parts[0])===normArt(artist))){artist=artist||parts.shift();if(parts.length>1&&normArt(parts[0])===normArt(artist))parts.shift();name=parts.join(' - ')}return {...s,name,artist}}
 const normArt=x=>(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
-async function cacheArt(u){for(const n of [1000,600,300,100]){try{const r=await fetch(sized(u,n),{signal:AbortSignal.timeout(8000)});if(!r.ok)continue;const blob=await r.blob();if(!blob.type.startsWith('image/')||blob.size>5000000)continue;const tmp=URL.createObjectURL(blob);try{const im=new Image();im.src=tmp;await im.decode();return blob}finally{URL.revokeObjectURL(tmp)}}catch(e){}}return null}
+function imageWorks(src,ms=4500){return new Promise(resolve=>{const im=new Image();let timer;const done=ok=>{clearTimeout(timer);im.onload=im.onerror=null;resolve(ok)};im.onload=()=>done(im.naturalWidth>0);im.onerror=()=>done(false);timer=setTimeout(()=>done(false),ms);im.src=src})}
+async function validCover(s){for(const v of [s.artworkCache,s.cover&&new Blob([s.cover],{type:s.coverType||'image/jpeg'})]){if(!v)continue;const u=URL.createObjectURL(v);try{if(await imageWorks(u))return true}finally{URL.revokeObjectURL(u)}}return !!(s.artwork&&await imageWorks(sized(s.artwork,100)))}
+async function cacheArt(u){const c=new AbortController();const timer=setTimeout(()=>c.abort(),3500);try{const r=await fetch(sized(u,600),{signal:c.signal});if(!r.ok)return null;const blob=await r.blob();if(!blob.type.startsWith('image/')||blob.size>5000000)return null;const tmp=URL.createObjectURL(blob);try{return await imageWorks(tmp)?blob:null}finally{URL.revokeObjectURL(tmp)}}catch{return null}finally{clearTimeout(timer)}}
 async function applyArt(s,r){const artwork=r.artworkUrl100;const artworkCache=await cacheArt(artwork);return {...s,artwork,artworkCache}}
 async function customArt(s){if(busy)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{const f=input.files[0];if(!f||busy)return;busy=true;try{const u=URL.createObjectURL(f);let blob;try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Image conversion failed')}finally{URL.revokeObjectURL(u)}await save({...s,customCover:blob});await refresh();now(songs.find(x=>x.id===current));status('Custom cover saved')}catch(e){status(err(e))}finally{busy=false}};input.click()}
 function now(s){$('now').textContent=s?.name||'Choose a song';if($('nowArtist'))$('nowArtist').textContent=s?.artist||'';if($('nowCover'))cover($('nowCover'),s);if($('miniCover'))cover($('miniCover'),s)}
@@ -46,29 +48,18 @@ async function editSong(s){
  }catch(e){status(err(e))}finally{busy=false;$('import').disabled=false;$('artwork').disabled=false}
 }
 // iTunes search uses JSONP in browsers; only title/artist/album are sent, never audio.
-function lookup(s){return new Promise((resolve,reject)=>{const cb='art_'+Math.random().toString(36).slice(2);const script=document.createElement('script');let timer;const done=(e,data)=>{clearTimeout(timer);script.remove();delete window[cb];e?reject(e):resolve(data)};window[cb]=data=>done(null,data);script.onerror=()=>done(new Error('Artwork service unavailable'));timer=setTimeout(()=>done(new Error('Artwork lookup timed out')),10000);script.src='https://itunes.apple.com/search?entity=song&limit=15&term='+encodeURIComponent([s.artist,s.name,s.album].filter(Boolean).join(' '))+'&callback='+cb;document.head.append(script)})}
+function lookup(s){return new Promise((resolve,reject)=>{const cb='art_'+Math.random().toString(36).slice(2);const script=document.createElement('script');let timer;const done=(e,data)=>{clearTimeout(timer);script.remove();delete window[cb];e?reject(e):resolve(data)};window[cb]=data=>done(null,data);script.onerror=()=>done(new Error('Artwork service unavailable'));timer=setTimeout(()=>done(new Error('Artwork lookup timed out')),10000);script.src='https://itunes.apple.com/search?entity=song&limit=35&term='+encodeURIComponent([s.artist,s.name,s.album].filter(Boolean).join(' '))+'&callback='+cb;document.head.append(script)})}
+function matchArt(results,s){const title=normArt(s.name),artist=normArt(s.artist);const clean=x=>normArt((x||'').replace(/\s*[\[(](?:feat\.?|ft\.?|remaster|explicit|clean|radio edit)[^\])]*[\])]/gi,''));return results.filter(r=>r.artworkUrl100).map(r=>{const t=clean(r.trackName),a=normArt(r.artistName);const titleScore=t===title||t===clean(s.name)?10:0;const artistScore=!artist?0:(a===artist?6:(a.includes(artist)||artist.includes(a))&&a?4:-20);return {r,score:titleScore+artistScore+(s.album&&normArt(r.collectionName)===normArt(s.album)?3:0),titleScore}}).filter(x=>x.titleScore&&x.score>=10).sort((a,b)=>b.score-a.score)[0]?.r}
 if($('artwork'))$('artwork').onclick=async()=>{
- if(!db){status('Library is still loading');return}
- if(busy){status('Library is busy. Try again shortly.');return}
- const pending=songs.filter(s=>!s.customCover&&(!s.cover||s.artwork)&&!s.artworkCache);
- if(!pending.length){status('No missing covers to search for');return}
- if(!confirm('Search iTunes for missing covers and upgrade existing online covers? Only song metadata is sent to Apple.'))return;
+ if(!db||busy){status('Library is busy or still loading. Try again shortly.');return}
+ if(!confirm('Check missing and broken covers? Song metadata is sent to Apple.'))return;
  busy=true;$('import').disabled=true;$('artwork').disabled=true;
- let found=0,failed=0,unmatched=0,lastError='';
- const norm=x=>(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
- try{
- for(const s of pending){
- status('Looking up '+s.name);
- try{
- const cleaned=cleanSong(s);
- let data=await lookup(cleaned);
- const match=rs=>rs.find(r=>r.artworkUrl100&&normArt(r.trackName)===normArt(cleaned.name)&&(!cleaned.artist||normArt(r.artistName)===normArt(cleaned.artist)||normArt(r.artistName).includes(normArt(cleaned.artist))));
- let hit=match(data.results||[]);if(!hit&&cleaned.album){data=await lookup({...cleaned,album:''});hit=match(data.results||[])}
- if(hit){await save(await applyArt(s,hit));found++}else if(s.artwork){const cached=await cacheArt(s.artwork);if(cached){await save({...s,artworkCache:cached});found++}else unmatched++}else unmatched++;
+ let found=0,failed=0,unmatched=0,skipped=0,lastError='';
+ try{const pending=songs.filter(s=>!s.customCover);for(const [i,s] of pending.entries()){
+ status(`Checking ${i+1}/${pending.length}: ${s.name}`);
+ try{if(await validCover(s)){skipped++;continue}const cleaned=cleanSong(s);let hit;const queries=[{...cleaned,album:''}];if(cleaned.album)queries.push(cleaned);for(const q of queries){const data=await lookup(q);hit=matchArt(data.results||[],cleaned);await new Promise(r=>setTimeout(r,3100));if(hit)break}if(hit&&await imageWorks(hit.artworkUrl100)){await save(await applyArt(s,hit));found++}else unmatched++;
  }catch(e){failed++;lastError=e.message||String(e)}
- }
- await refresh();now(songs.find(s=>s.id===current));
- status(`Covers found: ${found} · No match: ${unmatched} · Errors: ${failed}${lastError?' · '+lastError:''}`);
+ }await refresh();now(songs.find(s=>s.id===current));status(`Covers fixed: ${found} · Already working: ${skipped} · No match: ${unmatched} · Errors: ${failed}${lastError?' · '+lastError:''}`);
  }catch(e){status(err(e))}finally{busy=false;$('import').disabled=false;$('artwork').disabled=false}
 };
 $('search').oninput=render;$('import').onclick=()=>{if(db&&!busy)$('files').click()};
