@@ -13,7 +13,7 @@
 #collections{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#collections button{display:flex;align-items:center;gap:6px;font-size:13px}.playlistCover{width:25px;height:25px;flex-basis:25px}.song button.liked,#nowLike.liked{color:#1ed760}#nowLike{float:right;font-size:24px;background:transparent} .song>button:not(.track){padding:7px}</style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.4.2</div>
+<div class="version">PlaylistManager · v0.4.3</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -33,7 +33,7 @@
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
 <audio id="audio" preload="metadata"></audio>
-<script src="app.js?v=042"></script>
+<script src="app.js?v=043"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');
@@ -45,9 +45,8 @@
  get('miniNext').onclick=()=>get('next').click();
  get('libraryNav').onclick=()=>{if(typeof choose==='function')choose('all');get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
  get('searchNav').onclick=()=>{get('heading').textContent='Search';get('libraryNav').classList.remove('selected');get('searchNav').classList.add('selected');window.scrollTo(0,0);get('search').focus()};
- function sync(){get('miniTitle').textContent=get('now').textContent;get('miniArtist').textContent=get('nowArtist').textContent;get('miniCover').replaceChildren(...Array.from(get('nowCover').childNodes,n=>n.cloneNode(true)))}
+ function sync(){get('miniTitle').textContent=get('now').textContent;get('miniArtist').textContent=get('nowArtist').textContent}
  new MutationObserver(sync).observe(get('details'),{childList:true,subtree:true,characterData:true});
- new MutationObserver(sync).observe(get('nowCover'),{childList:true,subtree:true,attributes:true});
  function playback(){get('miniPlay').textContent=audio.paused?'▶':'Ⅱ';get('progressFill').style.width=(Number.isFinite(audio.duration)&&audio.duration>0?100*audio.currentTime/audio.duration:0)+'%'}
  for(const event of ['play','pause','timeupdate','loadedmetadata','emptied','ended'])audio.addEventListener(event,playback);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!get('player').hidden)show(false)});
