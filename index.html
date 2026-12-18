@@ -29,7 +29,7 @@
 #importSummary small{display:block;font-size:11px;margin-top:4px}
 #importSummary div:nth-child(2) strong{color:#7bdfa3}
 #importSummary div:nth-child(3) strong{color:#f3c487}
-#importRows{max-height:220px;overflow:auto;border:1px solid #383838;border-radius:10px}
+#importRows{max-height:320px;overflow:auto;border:1px solid #383838;border-radius:10px}
 .importRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #333}
 .importRow:last-child{border-bottom:0}
 .importRow span:first-child{min-width:0;overflow-wrap:anywhere}
@@ -45,6 +45,27 @@
 #importMessage{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;color:#f1c785;margin:10px 0}
 #importPage{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px}
 #importPage button{padding:7px 11px;font-size:13px}
+#importLocalCount{font-size:13px;color:#b8b8b8;margin:10px 0 6px}
+#importTrackSearch,#manualSearch{width:100%;font:inherit;background:#292929;border:1px solid #444;color:white;border-radius:9px;padding:11px;margin:4px 0 7px;font-size:16px}
+.importRowActions{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:0 0 112px}
+.importRowActions .matchStatus{flex:none;text-align:right;max-width:112px}
+#importDialog .matchButton{font-size:12px;padding:8px 10px;background:#353535;border:1px solid #515151;border-radius:8px;white-space:nowrap;color:white}
+.importRowActions .matchButton{width:100%;min-height:35px}
+#manualMatchPanel{background:#202020;border:1px solid #555;border-radius:12px;padding:13px;margin:10px 0 14px}
+.manualHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#manualMatchPanel h3{font-size:17px;margin:0}
+#manualMatchPanel .help{margin:5px 0 10px}
+#manualTrack{display:block;overflow-wrap:anywhere;color:#fff;font-size:15px}
+#manualArtist{display:block;font-size:12px;overflow-wrap:anywhere}
+#manualCandidates{display:grid;gap:5px;max-height:275px;overflow:auto}
+.manualChoice{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #404040;background:#2c2c2c;text-align:left;border-radius:8px;padding:10px;min-height:48px;width:100%;box-sizing:border-box}
+.manualChoice>span:first-child{min-width:0;overflow-wrap:anywhere;flex:1}
+.manualChoice strong,.manualChoice small{display:block}
+.manualChoice strong{font-size:14px}
+.manualChoice small{font-size:12px}
+.manualChoice>span:last-child{flex:none;color:#a3e8bb;font-size:12px}
+#manualPage{display:flex;align-items:center;justify-content:space-between;margin-top:7px;gap:6px}
+#manualPage button,#manualMatchPanel .actions button{font-size:12px;padding:8px 10px}
 #importDialog [hidden],.spotifyAttribution[hidden]{display:none!important}
 #spotifyDirect{background:#222;border:1px solid #3d3d3d;border-radius:12px;padding:14px;margin:12px 0}
 #spotifyDirect h3{font-size:16px;margin:0 0 8px}
@@ -63,7 +84,7 @@
 </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.4.6</div>
+<div class="version">PlaylistManager · v0.4.7</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -101,8 +122,24 @@
 <div id="importMessage" role="status" aria-live="polite"></div>
 <section id="importPreview" hidden>
 <div id="importSummary"><div><strong id="importTotal">0</strong><small>Imported tracks</small></div><div><strong id="importMatched">0</strong><small>Matched</small></div><div><strong id="importUnmatched">0</strong><small>Needs review/audio</small></div></div>
+<div id="importLocalCount"></div>
+<p id="importLocalHint" class="help" hidden></p>
+<label for="importTrackSearch">Find an imported song</label>
+<input id="importTrackSearch" type="search" placeholder="Search title, artist or album">
 <label for="importFilter">Preview songs</label>
 <select id="importFilter"><option value="all">All entries</option><option value="missing">Unmatched only</option><option value="matched">Matched only</option></select>
+<section id="manualMatchPanel" hidden aria-labelledby="manualHeading">
+<div class="manualHead"><h3 id="manualHeading">Choose local audio</h3><button id="manualClose" class="matchButton" aria-label="Close match chooser">×</button></div>
+<p class="help">Match this imported track to a file already in your library.</p>
+<strong id="manualTrack"></strong><small id="manualArtist"></small>
+<label for="manualSearch">Search local songs</label>
+<input id="manualSearch" type="search" placeholder="Title, artist or album">
+<button id="manualAll" class="matchButton">Show all local songs</button>
+<label class="check"><input type="checkbox" id="manualReplace" checked> Use imported title, artist and album for this song.</label>
+<div id="manualCandidates" role="list" aria-label="Local audio choices"></div>
+<div id="manualPage"><button id="manualPrev">Previous</button><small id="manualPageNum"></small><button id="manualNext">Next</button></div>
+<div class="actions"><button id="manualReset">Use automatic matching</button><button id="manualSkip">Skip this track</button></div>
+</section>
 <div id="importRows" role="list" aria-label="Song matches"></div>
 <div id="importPage"><button id="importPrev">Previous</button><small id="importPageNum"></small><button id="importNext">Next</button></div>
 <div class="importOptions">
@@ -110,15 +147,15 @@
 <select id="importFavorites"><option value="marked">Import songs marked as liked</option><option value="all">Like all matched songs</option><option value="none">Do not change likes</option></select>
 <label class="check"><input id="importReplace" type="checkbox"> Replace existing titles, artists and albums (otherwise only fill missing details).</label>
 <label class="check"><input id="importPlaylists" type="checkbox" checked> Restore named playlists using matching songs.</label>
-<p class="help">Existing audio, artwork, likes and playlists are preserved. Use Refresh missing covers separately to look up artwork.</p>
+<p class="help">Uncertain matches need your approval. Use Match manually to select a local file; nothing changes until you apply. Existing audio and artwork are preserved.</p>
 </div>
 <div class="actions"><button id="importApply">Apply matched songs</button><button id="importDownload">Export unmatched CSV</button><button id="importRemember">Save preview</button><button id="spotifyExport" hidden>Export for another device</button><button id="importForget">Clear preview</button></div>
 </section>
 </dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=046"></script>
-<script src="spotify-connect.js?v=046"></script>
-<script src="app.js?v=046"></script>
+<script src="library-import.js?v=047"></script>
+<script src="spotify-connect.js?v=047"></script>
+<script src="app.js?v=047"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');

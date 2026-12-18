@@ -146,30 +146,96 @@ function combine(parts){
  out.groups=[...groups.values()].map(({name,kind,keys})=>({name,kind,keys}));
  return out;
 }
-function matchTracks(imported,local,cleanSong=s=>s){
- const index=new Map();
+// Normalize filename noise without collapsing meaningful versions such as live or remix.
+function titleVariants(value){
+ const plain=clean(value);
+ const withoutExt=plain.replace(/\.(?:mp3|m4a|aac|flac|wav|ogg|opus|aiff|alac)$/i,'').trim();
+ const withoutNoise=withoutExt
+  .replace(/^\s*(?:0\d{1,2}\s+|\d{1,3}\s*[-._)]\s*)/,'')
+  .replace(/\s*[\[(](?:official(?: music)?(?: audio| video)?|music video|audio|video|lyrics?|lyric video|visualizer|hd|4k)[^\])]*[\])]/gi,'')
+  .replace(/\s+[-–—]\s+(?:official(?: music)?(?: audio| video)?|music video|lyrics?|visualizer|audio|video)$/i,'').trim();
+ return [...new Set([plain,withoutExt,withoutNoise].map(norm).filter(Boolean))];
+}
+const manualKey=t=>t.source+'|'+(t.id?'id:'+t.id:'key:'+(t.key||key(t)));
+function readOverrides(entries){
+ const map=new Map();
+ for(const e of Array.isArray(entries)?entries:[]){
+  if(!e||typeof e.key!=='string'||(e.songId!==null&&typeof e.songId!=='string'&&typeof e.songId!=='number'))continue;
+  map.set(e.key,{songId:e.songId,replace:!!e.replace});
+ }
+ return map;
+}
+function matchTracks(imported,local,cleanSong=s=>s,overrides=[]){
+ const index=new Map(),byTitle=new Map(),byId=new Map(local.map(s=>[s.id,s])),bySource=new Map(),manual=readOverrides(overrides);
+ function add(map,k,s){if(!map.has(k))map.set(k,new Map());map.get(k).set(s.id,s)}
  for(const s of local){
   const cleaned=cleanSong(s);
+  if(s.spotifyTransfer?.id)add(bySource,s.spotifyTransfer.id,s);
   for(const variant of [s,cleaned]){
-   const t=norm(variant.name),a=norm(variant.artist);
-   if(!t||!a||a==='unknownartist')continue;
-   const k=t+'|'+a;
-   if(!index.has(k))index.set(k,new Map());
-   index.get(k).set(s.id,s);
+   const a=norm(variant.artist);
+   for(const t of titleVariants(variant.name)){
+    add(byTitle,t,s);
+    if(a&&a!=='unknownartist')add(index,t+'|'+a,s);
+   }
   }
  }
- return imported.map(t=>{
-  if(!t.title||!t.artist)return {track:t,reason:t.title?'Artist missing':'Title missing'};
-  const choices=new Map();
-  for(const ar of [t.artist,t.primary]){
-   if(!ar)continue;
-   for(const [id,s] of index.get(norm(t.title)+'|'+norm(ar))||[])choices.set(id,s);
+ const matches=imported.map(t=>{
+  const k=manualKey(t),override=manual.get(k);
+  if(override){
+   if(override.songId===null)return {track:t,reason:'Skipped by you',manual:true};
+   const song=byId.get(override.songId);
+   if(song)return {track:t,song,manual:true,manualReplace:override.replace};
+   return {track:t,reason:'Previously linked audio is missing',manual:true};
   }
-  let candidates=[...choices.values()];
+  if(t.source==='Spotify'&&t.id){
+   const sourceHits=[...(bySource.get(t.id)||new Map()).values()];
+   if(sourceHits.length===1)return {track:t,song:sourceHits[0]};
+  }
+  const exact=new Map(),suggested=new Map();
+  for(const title of titleVariants(t.title)){
+   for(const [id,s] of byTitle.get(title)||[])suggested.set(id,s);
+   for(const ar of [t.artist,t.primary]){
+    const a=norm(ar);
+    if(!a||a==='unknownartist')continue;
+    for(const [id,s] of index.get(title+'|'+a)||[])exact.set(id,s);
+   }
+  }
+  let candidates=[...exact.values()];
   if(candidates.length>1&&t.album){const album=candidates.filter(s=>norm(s.album)===norm(t.album));if(album.length)candidates=album}
   if(candidates.length===1)return {track:t,song:candidates[0]};
-  return {track:t,reason:candidates.length?'Multiple possible matches':'No matching local audio'};
+  const suggestions=[...new Map([...exact,...suggested]).values()];
+  if(candidates.length>1)return {track:t,reason:'Multiple possible matches',suggestions};
+  if(suggestions.length)return {track:t,reason:'Title match — review',suggestions};
+  if(!t.title)return {track:t,reason:'Title missing'};
+  if(!t.artist)return {track:t,reason:'Artist missing'};
+  return {track:t,reason:'No matching local audio'};
  });
+ // Never silently overwrite a single local file with two different imported tracks.
+ // A deliberate manual assignment wins over automatic matches; conflicting automatic matches require review.
+ const claims=new Map();
+ for(const m of matches)if(m.song){if(!claims.has(m.song.id))claims.set(m.song.id,[]);claims.get(m.song.id).push(m)}
+ for(const entries of claims.values()){
+  const identities=new Set(entries.map(m=>manualKey(m.track)));
+  if(identities.size<=1)continue;
+  const manualIds=new Set(entries.filter(m=>m.manual).map(m=>manualKey(m.track)));
+  const winner=manualIds.size===1?[...manualIds][0]:null;
+  for(const m of entries)if(manualKey(m.track)!==winner){
+   m.suggestions=[m.song,...(m.suggestions||[])];delete m.song;m.reason='Already linked to another import';
+  }
+ }
+ return matches;
+}
+function manualCandidates(t,local,cleanSong=s=>s,query='',preferred=[]){
+ const titles=new Set(titleVariants(t.title)),artists=new Set([norm(t.artist),norm(t.primary)].filter(Boolean));
+ const tokens=clean(query).split(/\s+/).map(norm).filter(Boolean),preferredIds=new Set(preferred.map(s=>s.id));
+ return local.map(s=>{
+  const c=cleanSong(s),all=[s.name,s.artist,s.album,c.name,c.artist].map(norm).join(' ');
+  if(tokens.some(v=>!all.includes(v)))return null;
+  const exact=[...titleVariants(s.name),...titleVariants(c.name)].some(v=>titles.has(v));
+  const artist=[norm(s.artist),norm(c.artist)].some(v=>v&&artists.has(v));
+  const score=(preferredIds.has(s.id)?100:0)+(exact?40:0)+(artist?15:0);
+  return {song:s,score};
+ }).filter(Boolean).sort((a,b)=>b.score-a.score||String(a.song.name).localeCompare(String(b.song.name))).map(x=>x.song);
 }
 function updates(s,t,replace,cleanSong=s=>s){
  const original=cleanSong(s),next={...s};
@@ -204,6 +270,6 @@ function removeSpotifyTransfer(song){
 }
 function csvValue(x){let s=String(x??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function missingCSV(matches){return '\uFEFF'+[['Title','Artist','Album','Source','Track ID','Status'],...matches.filter(m=>!m.song).map(({track:t,reason})=>[t.title,t.artist,t.album,t.source,t.id,reason])].map(r=>r.map(csvValue).join(',')).join('\r\n')}
-root.LibraryImport={parseText,readFile,combine,matchTracks,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer};
+root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.LibraryImport;
 })(typeof globalThis!=='undefined'?globalThis:window);
