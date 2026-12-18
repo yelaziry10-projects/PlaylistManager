@@ -1,0 +1,8 @@
+{
+  "name": "playlistmanager-youtube-api",
+  "version": "0.5.4",
+  "private": true,
+  "description": "Restricted YouTube search relay for Playlist Manager",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=22" }
+}
