@@ -124,8 +124,41 @@ function paintServiceChoices(song){
   description.textContent=destination.manual?'Saved direct link':destination.linked?'Linked track':destination.webSearch?'Find track via Google':'Search by title and artist';
   const content=document.createElement('span');content.append(name,description);
   const arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
-  link.append(content,arrow);
-  link.onclick=()=>dialog.close();
+  link.append(content, arrow);
+  link.onclick = () => dialog.close();
+
+  // Search only when an unlinked Apple Music choice is explicitly clicked.
+  if (destination.service === 'Apple Music' && !destination.linked) {
+      description.textContent = 'Find track automatically';
+      link.setAttribute('aria-label', 'Find Apple Music track automatically');
+      link.onclick = async (event) => {
+          event.preventDefault();
+          if (busy) return;
+          if (!confirm('Find this track on Apple Music? The title, artist and album will be sent to Apple.')) return;
+
+          busy = true;
+          try {
+              description.textContent = 'Finding track...';
+              if (await autoLinkApple(song)) {
+                  await refresh();
+                  const updated = songs.find(s => s.id === song.id);
+                  if (current === song.id) now(updated);
+                  // A lookup can finish after the user closes or changes menus.
+                  // Never display another song's result in the current chooser.
+                  if (dialog.open && serviceSongId === song.id) {
+                      paintServiceChoices(updated);
+                  }
+              } else {
+                  description.textContent = 'No unique match found. Save a direct track link.';
+              }
+          } catch (error) {
+              description.textContent = 'Search failed. Try again.';
+              console.warn('Apple Music lookup:', error);
+          } finally {
+              busy = false;
+          }
+      };
+  }
   choices.append(link);
  }
 }
@@ -249,6 +282,67 @@ async function toggleCoverLock(s){
 // iTunes search uses JSONP in browsers; only title/artist/album are sent, never audio.
 function lookup(s){return new Promise((resolve,reject)=>{const cb='art_'+Math.random().toString(36).slice(2);const script=document.createElement('script');let timer;const done=(e,data)=>{clearTimeout(timer);script.remove();delete window[cb];e?reject(e):resolve(data)};window[cb]=data=>done(null,data);script.onerror=()=>done(new Error('Artwork service unavailable'));timer=setTimeout(()=>done(new Error('Artwork lookup timed out')),10000);script.src='https://itunes.apple.com/search?entity=song&limit=35&term='+encodeURIComponent([s.artist,s.name,s.album].filter(Boolean).join(' '))+'&callback='+cb;document.head.append(script)})}
 function matchArt(results,s){return artTools.automaticArtwork(results,s)}
+// Match catalog results without changing playback metadata or guessing a release.
+function findAppleMatches(results, song) {
+    const matches = [];
+    const normalize = value => String(value || '').normalize('NFC').trim().toLowerCase();
+    const title = normalize(song.name);
+    const artist = normalize(song.artist);
+    const album = normalize(song.album);
+
+    // Refuse title-only matches; they can lead to the wrong recording.
+    if (!title || !artist || artist === 'unknown artist') return matches;
+
+    for (const result of Array.isArray(results) ? results : []) {
+        if (!result || !/^[0-9]{1,20}$/.test(String(result.trackId || ''))) continue;
+        // If the user's release is known, require that release too.
+        if (album && album !== 'unknown album' &&
+            normalize(result.collectionName) !== album) continue;
+
+        if (normalize(result.trackName) === title &&
+            normalize(result.artistName) === artist) {
+            matches.push(result);
+        }
+    }
+
+    return matches;
+}
+
+function findAppleTrackId(results, song) {
+    const matches = findAppleMatches(results, song);
+    // Duplicate API rows with the same catalog ID are not different recordings.
+    const ids = [...new Set(matches.map(result => String(result.trackId)))];
+
+    if (ids.length === 1) {
+        return ids[0];
+    } else {
+        return null;
+    }
+}
+
+async function resolveAppleTrack(song) {
+    const cleaned = cleanSong(song);
+    if (!cleaned.name || !cleaned.artist) return null;
+    const data = await lookup(cleaned);
+    return findAppleTrackId(data?.results || [], cleaned);
+}
+
+async function autoLinkApple(song) {
+    const id = await resolveAppleTrack(song);
+    if (!id) return false;
+
+    // Read the latest local record, preserving any existing metadata and links.
+    const latest = songs.find(s => s.id === song.id);
+    if (!latest) return false;
+    if (latest.manualAppleMusicId || latest.appleMusicId) return true;
+
+    await save({
+        ...latest,
+        appleMusicId: String(id)
+    });
+    return true;
+}
+
 if($('artwork'))$('artwork').onclick=async()=>{
  if(!db||busy){status('Library is busy or still loading. Try again shortly.');return}
  if(!confirm('Check missing and broken covers? Song metadata is sent to Apple.'))return;
