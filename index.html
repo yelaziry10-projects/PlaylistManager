@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#121212">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -44,13 +45,25 @@
 #importMessage{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;color:#f1c785;margin:10px 0}
 #importPage{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px}
 #importPage button{padding:7px 11px;font-size:13px}
-#importDialog [hidden]{display:none!important}
+#importDialog [hidden],.spotifyAttribution[hidden]{display:none!important}
+#spotifyDirect{background:#222;border:1px solid #3d3d3d;border-radius:12px;padding:14px;margin:12px 0}
+#spotifyDirect h3{font-size:16px;margin:0 0 8px}
+#spotifyDirect p{margin:7px 0 10px}
+#connectSpotify{background:#f2f2f2;color:#161616;font-weight:700;width:100%;border-radius:9px}
+#removeSpotifyData{background:transparent;text-align:left;padding:6px 0;border-radius:4px;text-decoration:underline;font-size:12px;color:#bbb}
+.spotifyAttribution{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px 0;color:#ccc;font-size:11px;text-decoration:underline}
+.spotifyAttribution img{width:76px;height:auto;object-fit:contain;flex:none}
+.song>.spotifyAttribution{flex:none;margin-right:2px}
+#nowSpotify,#miniSpotify{margin:3px 0}
+#miniSpotify .spotifyAttribution img{width:70px}
+@media(max-width:540px){.song>.spotifyAttribution{max-width:75px}.song>.spotifyAttribution img{width:70px}}
+
 #importHelp{overflow-wrap:anywhere}
 @media(max-width:440px){#importDialog{padding:15px}#importSummary strong{font-size:19px}#importSummary small{font-size:10px}#importDialog h2{font-size:21px}}
 </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.4.5</div>
+<div class="version">PlaylistManager · v0.4.6</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -58,14 +71,14 @@
 <input id="search" placeholder="Search songs, artists or albums" aria-label="Search library">
 <div id="collections" aria-label="Playlists"></div><main id="list"></main>
 <footer>
-<div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
+<div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><span id="miniSpotify" hidden></span><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
 <div id="progress"><div id="progressFill"></div></div>
 <nav><button id="libraryNav" class="selected"><span>▤</span>Library</button><button id="searchNav"><span>⌕</span>Search</button><button id="playerNav"><span>♫</span>Now Playing</button></nav>
 </footer>
 <section id="player" hidden aria-label="Now Playing">
 <div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><span>♫</span></div>
 <span id="nowCover" class="cover">♫</span>
-<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><button id="nowLike" aria-label="Like current song">♡</button></div>
+<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowSpotify" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
 <div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
@@ -74,10 +87,17 @@
 <p>Bring songs and playlists from another service. Match them to audio you already own; no streaming audio is downloaded.</p>
 <label for="importSource">Music service</label>
 <select id="importSource"><option>Spotify</option><option>Apple Music</option><option>YouTube Music</option></select>
+<section id="spotifyDirect">
+<h3>Direct connection</h3>
+<button id="connectSpotify">Connect Spotify</button>
+<p class="help">Read Liked Songs once, then match them to your local audio. Personal-tier beta for approved test accounts. No Spotify password or streaming audio is stored.</p>
+<p class="help">Use Safari or Chrome in a normal browser tab for sign-in. <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Manage Spotify permissions</a> · <a href="./spotify-privacy.html" target="_blank" rel="noopener noreferrer">Import privacy</a>.</p>
+<button id="removeSpotifyData">Remove direct Spotify import data</button>
+</section>
 <p id="importHelp" class="help"></p>
 <label for="importData">Choose exported music data</label>
 <input id="importData" type="file" accept=".json,.xml,.csv,.tsv,.txt" multiple>
-<p class="help">Files are read on this device. Only song and playlist details are used, not your account details.</p>
+<p class="help">Exported files are read on this device. Direct Spotify sign-in reads song details from your account into this browser only.</p>
 <div id="importMessage" role="status" aria-live="polite"></div>
 <section id="importPreview" hidden>
 <div id="importSummary"><div><strong id="importTotal">0</strong><small>Imported tracks</small></div><div><strong id="importMatched">0</strong><small>Matched</small></div><div><strong id="importUnmatched">0</strong><small>Needs review/audio</small></div></div>
@@ -92,12 +112,13 @@
 <label class="check"><input id="importPlaylists" type="checkbox" checked> Restore named playlists using matching songs.</label>
 <p class="help">Existing audio, artwork, likes and playlists are preserved. Use Refresh missing covers separately to look up artwork.</p>
 </div>
-<div class="actions"><button id="importApply">Apply matched songs</button><button id="importDownload">Export unmatched CSV</button><button id="importRemember">Save preview</button><button id="importForget">Clear preview</button></div>
+<div class="actions"><button id="importApply">Apply matched songs</button><button id="importDownload">Export unmatched CSV</button><button id="importRemember">Save preview</button><button id="spotifyExport" hidden>Export for another device</button><button id="importForget">Clear preview</button></div>
 </section>
 </dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=045"></script>
-<script src="app.js?v=045"></script>
+<script src="library-import.js?v=046"></script>
+<script src="spotify-connect.js?v=046"></script>
+<script src="app.js?v=046"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');

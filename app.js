@@ -2,13 +2,15 @@ const $=id=>document.getElementById(id), a=$('audio');
 let db,songs=[],current=null,url,shuffle=false,repeat=false,busy=false;
 const status=s=>$('status').textContent=s;
 const err=e=>`${e?.name||'Error'}: ${e?.message||e}`;
+let resolveLibraryReady;
+const libraryReady=new Promise(resolve=>resolveLibraryReady=resolve);
 const req=indexedDB.open('playlistmanager',1);
 req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('songs'))req.result.createObjectStore('songs',{keyPath:'id'})};
-req.onerror=()=>status(err(req.error));
-req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade()}catch(e){status(err(e))}};
+req.onerror=()=>{status(err(req.error));resolveLibraryReady(false)};
+req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade();resolveLibraryReady(true)}catch(e){status(err(e));resolveLibraryReady(false)}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.5`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.6`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
@@ -22,8 +24,19 @@ async function validCover(s){for(const v of [s.artworkCache,s.cover&&new Blob([s
 async function cacheArt(u){const c=new AbortController();const timer=setTimeout(()=>c.abort(),3500);try{const r=await fetch(sized(u,600),{signal:c.signal});if(!r.ok)return null;const blob=await r.blob();if(!blob.type.startsWith('image/')||blob.size>5000000)return null;const tmp=URL.createObjectURL(blob);try{return await imageWorks(tmp)?blob:null}finally{URL.revokeObjectURL(tmp)}}catch{return null}finally{clearTimeout(timer)}}
 async function applyArt(s,r){const artwork=r.artworkUrl100;const artworkCache=await cacheArt(artwork);return {...s,artwork,artworkCache}}
 async function customArt(s){if(busy)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{const f=input.files[0];if(!f||busy)return;busy=true;try{const u=URL.createObjectURL(f);let blob;try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Image conversion failed')}finally{URL.revokeObjectURL(u)}await save({...s,customCover:blob});await refresh();now(songs.find(x=>x.id===current));status('Custom cover saved')}catch(e){status(err(e))}finally{busy=false}};input.click()}
-function now(s){$('now').textContent=s?.name||'Choose a song';if($('nowArtist'))$('nowArtist').textContent=s?.artist||'';if($('nowCover'))cover($('nowCover'),s);if($('miniCover'))cover($('miniCover'),s)}
-function render(){collectionUI();syncHeart();const list=$('list');list.replaceChildren();const q=$('search').value.toLowerCase();for(const s of scope().filter(s=>[s.name,s.artist,s.album].join(' ').toLowerCase().includes(q))){const row=document.createElement('div');row.className='song';const b=document.createElement('button');b.className='track';const art=document.createElement('span');art.className='cover';cover(art,s);const info=document.createElement('span');const title=document.createElement('strong');title.textContent=s.name;const sub=document.createElement('small');sub.textContent=[s.artist||'Unknown artist',s.album].filter(Boolean).join(' · ');info.append(title,sub);b.append(art,info);b.onclick=()=>{queue=scope().map(x=>x.id);load(s)};const edit=document.createElement('button');edit.textContent='⋯';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>songMenu(s);const del=document.createElement('button');del.textContent='×';del.onclick=async()=>{if(busy||!confirm('Remove this song?'))return;try{await store(o=>o.delete(s.id));collections.likes=collections.likes.filter(id=>id!==s.id);for(const p of collections.lists)p.ids=p.ids.filter(id=>id!==s.id);persist();if(current===s.id){a.pause();a.removeAttribute('src');a.load();current=null;if(url)URL.revokeObjectURL(url);now(null)}await refresh()}catch(e){status(err(e))}};const heart=document.createElement("button");heart.textContent=collections.likes.includes(s.id)?"♥":"♡";heart.classList.toggle("liked",collections.likes.includes(s.id));heart.setAttribute("aria-label","Toggle liked song");heart.onclick=()=>like(s);row.append(b,heart,edit,del);list.append(row)}}
+// Official Spotify branding only identifies data obtained from Spotify. No third-party
+// artwork/audio is imported through its API, and the link returns to the source track.
+function spotifyAttribution(id){
+ if(!/^[A-Za-z0-9]{22}$/.test(id||''))return null;
+ const link=document.createElement('a');link.className='spotifyAttribution';link.href='https://open.spotify.com/track/'+id;link.target='_blank';link.rel='noopener noreferrer';link.title='Open on Spotify';link.setAttribute('aria-label','Open source track on Spotify');
+ const img=document.createElement('img');img.alt='Spotify';img.referrerPolicy='no-referrer';img.loading='lazy';
+ img.src='https://prowly-prod.s3.eu-west-1.amazonaws.com/uploads/1036/assets/56128/large_Spotify_Logo_RGB_White.png';
+ img.onerror=()=>{link.replaceChildren(document.createTextNode('Spotify ↗'))};
+ link.append(img);return link;
+}
+function showSpotify(id,song){const el=$(id);if(!el)return;el.replaceChildren();const link=spotifyAttribution(song?.spotifyTransfer?.id);el.hidden=!link;if(link)el.append(link)}
+function now(s){showSpotify('nowSpotify',s);showSpotify('miniSpotify',s);$('now').textContent=s?.name||'Choose a song';if($('nowArtist'))$('nowArtist').textContent=s?.artist||'';if($('nowCover'))cover($('nowCover'),s);if($('miniCover'))cover($('miniCover'),s)}
+function render(){collectionUI();syncHeart();const list=$('list');list.replaceChildren();const q=$('search').value.toLowerCase();for(const s of scope().filter(s=>[s.name,s.artist,s.album].join(' ').toLowerCase().includes(q))){const row=document.createElement('div');row.className='song';const b=document.createElement('button');b.className='track';const art=document.createElement('span');art.className='cover';cover(art,s);const info=document.createElement('span');const title=document.createElement('strong');title.textContent=s.name;const sub=document.createElement('small');sub.textContent=[s.artist||'Unknown artist',s.album].filter(Boolean).join(' · ');info.append(title,sub);b.append(art,info);b.onclick=()=>{queue=scope().map(x=>x.id);load(s)};const edit=document.createElement('button');edit.textContent='⋯';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>songMenu(s);const del=document.createElement('button');del.textContent='×';del.onclick=async()=>{if(busy||!confirm('Remove this song?'))return;try{await store(o=>o.delete(s.id));collections.likes=collections.likes.filter(id=>id!==s.id);if(Array.isArray(collections.spotifyLikes))collections.spotifyLikes=collections.spotifyLikes.filter(id=>id!==s.id);for(const p of collections.lists)p.ids=p.ids.filter(id=>id!==s.id);persist();if(current===s.id){a.pause();a.removeAttribute('src');a.load();current=null;if(url)URL.revokeObjectURL(url);now(null)}await refresh()}catch(e){status(err(e))}};const heart=document.createElement("button");heart.textContent=collections.likes.includes(s.id)?"♥":"♡";heart.classList.toggle("liked",collections.likes.includes(s.id));heart.setAttribute("aria-label","Toggle liked song");heart.onclick=()=>like(s);row.append(b);const ref=spotifyAttribution(s.spotifyTransfer?.id);if(ref)row.append(ref);row.append(heart,edit,del);list.append(row)}}
 async function upgrade(){busy=true;$('import').disabled=true;try{for(const s of songs){if(s.metadataVersion)continue;const buffer=s.buffer||await s.blob.arrayBuffer();await save({...s,...tags(buffer),metadataVersion:1})}await refresh()}finally{busy=false;$('import').disabled=false}}
 function hdArtwork(url){return url.replace(/\/\d+x\d+bb(?=\.)/, '/1000x1000bb')}
 async function editSong(s){
@@ -72,7 +85,7 @@ let collections={likes:[],lists:[]}, view='all', queue=null;
 try {const saved=JSON.parse(localStorage.getItem('pm-collections')||'null');if(saved&&Array.isArray(saved.likes)&&Array.isArray(saved.lists))collections=saved;}catch(e){console.warn(e)}
 function persist(){try{localStorage.setItem('pm-collections',JSON.stringify(collections));return true}catch(e){status('Could not save playlists: '+err(e));return false}}
 function scope(){const ids=view==='likes'?collections.likes:collections.lists.find(p=>p.id===view)?.ids;return view==='all'?songs:(ids||[]).map(id=>songs.find(s=>s.id===id)).filter(Boolean)}
-function like(s){if(!s)return;collections.likes=collections.likes.includes(s.id)?collections.likes.filter(id=>id!==s.id):[...collections.likes,s.id];persist();render();syncHeart()}
+function like(s){if(!s)return;if(Array.isArray(collections.spotifyLikes))collections.spotifyLikes=collections.spotifyLikes.filter(id=>id!==s.id);collections.likes=collections.likes.includes(s.id)?collections.likes.filter(id=>id!==s.id):[...collections.likes,s.id];persist();render();syncHeart()}
 function syncHeart(){const b=$('nowLike');if(b){b.textContent=collections.likes.includes(current)?'♥':'♡';b.classList.toggle('liked',collections.likes.includes(current));b.disabled=!current}}
 function choose(v){view=v;$('search').value='';render();window.scrollTo(0,0)}
 function createList(){const name=prompt('Playlist name');if(!name?.trim())return;const p={id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[]};collections.lists.push(p);persist();choose(p.id)}
@@ -82,9 +95,9 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
 
 // Migration of user-exported library data, separate from the audio import.
 (()=>{
- const li=window.LibraryImport,dialog=$('importDialog'),source=$('importSource'),file=$('importData'),msg=$('importMessage'),preview=$('importPreview');
+ const li=window.LibraryImport,sp=window.SpotifyConnect,dialog=$('importDialog'),source=$('importSource'),file=$('importData'),msg=$('importMessage'),preview=$('importPreview');
  if(!li||!dialog)return;
- const dataKey='pm-library-import-preview-v1',perPage=50;
+ const dataKey='pm-library-import-preview-v1',perPage=20;
  let draft=null,matches=[],page=0,working=false,notices=[];
  const links={
   'Spotify':['Request Account data from Spotify Privacy settings. Unzip the download and select YourLibrary.json and/or Playlist*.json.', 'https://www.spotify.com/account/privacy/', 'Spotify privacy settings'],
@@ -93,13 +106,14 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
  };
  function help(){
   const [copy,href,label]=links[source.value];
+  $('spotifyDirect').hidden=source.value!=='Spotify';
   const anchor=document.createElement('a');anchor.href=href;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent=label;
   $('importHelp').replaceChildren(document.createTextNode(copy+' '),anchor,document.createTextNode(' · CSV/TSV with song titles and artists also accepted.'));
   file.accept=source.value==='Spotify'?'.json,.csv,.tsv,.txt':source.value==='Apple Music'?'.xml,.csv,.tsv,.txt':'.csv,.tsv,.txt';
  }
  function message(extra=''){msg.textContent=[...notices,extra].filter(Boolean).join('\n')}
  function lock(on){
-  working=on;for(const id of ['importSource','importData','closeImport','importReplace','importFavorites','importPlaylists','importForget','importFilter','importRemember'])$(id).disabled=on;
+  working=on;for(const id of ['importSource','importData','closeImport','importReplace','importFavorites','importPlaylists','importForget','importFilter','importRemember','connectSpotify','removeSpotifyData','spotifyExport'])$(id).disabled=on;
   $('importApply').disabled=on||!matches.some(m=>m.song);
   $('importDownload').disabled=on||!matches.some(m=>!m.song);
   if(on){$('importPrev').disabled=true;$('importNext').disabled=true}else rows();
@@ -114,7 +128,9 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    const info=document.createElement('span'),title=document.createElement('strong'),sub=document.createElement('small'),tag=document.createElement('span');
    title.textContent=m.track.title||('Video ID: '+m.track.id);
    sub.textContent=[m.track.artist||'Artist not included',m.track.album].filter(Boolean).join(' · ');
-   if(m.song){const target=document.createElement('small');target.textContent='Local: '+m.song.name+(m.song.artist?' — '+m.song.artist:'');info.append(title,sub,target)}else info.append(title,sub);
+   info.append(title,sub);
+   if(draft?.spotifyDirect){const ref=spotifyAttribution(m.track.id);if(ref)info.append(ref)}
+   if(m.song){const target=document.createElement('small');target.textContent='Local: '+m.song.name+(m.song.artist?' — '+m.song.artist:'');info.append(target)}
    tag.className='matchStatus'+(m.song?' matched':'');tag.textContent=m.song?'Matched':m.reason;
    r.append(info,tag);list.append(r);
   }
@@ -124,6 +140,7 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
  }
  function update(){
   preview.hidden=!draft;
+  $('spotifyExport').hidden=!draft?.spotifyDirect;
   matches=draft?li.matchTracks(draft.tracks,songs,cleanSong):[];
   const count=matches.filter(m=>m.song).length;
   $('importTotal').textContent=matches.length;$('importMatched').textContent=count;$('importUnmatched').textContent=matches.length-count;
@@ -146,6 +163,7 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
  };
  $('closeImport').onclick=()=>{if(!working)dialog.close()};
  dialog.addEventListener('cancel',e=>{if(working)e.preventDefault()});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&working&&!busy){lock(false);message('Sign-in not completed. You can connect again.')}});
  source.onchange=()=>{draft=null;notices=[];file.value='';page=0;help();update();message()};
  $('importFilter').onchange=()=>{page=0;rows()};
  $('importPrev').onclick=()=>{page=Math.max(0,page-1);rows()};
@@ -168,10 +186,17 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
   }catch(e){draft=null;update();message(e.message||String(e))}finally{file.value='';lock(false)}
  };
  $('importRemember').onclick=()=>{if(draft&&!working)message(remember()?'Preview saved on this device. Reopen Import library data after adding audio.':'Could not save the preview. Export an unmatched CSV instead.')};
+ function download(content,mime,name){
+  const u=URL.createObjectURL(new Blob([content],{type:mime}));const link=document.createElement('a');link.href=u;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+ }
+ $('spotifyExport').onclick=()=>{
+  if(!draft?.spotifyDirect||working)return;
+  const tracks=draft.tracks.map(t=>({track:t.title,artist:t.artist,primaryArtist:t.primary,album:t.album,uri:'spotify:track:'+t.id}));
+  download(JSON.stringify({playlistmanagerSpotifyTransfer:1,tracks},null,2),'application/json','PlaylistManager-Spotify-LikedSongs.json');
+ };
  $('importDownload').onclick=()=>{
   if(!matches.some(m=>!m.song))return;
-  const u=URL.createObjectURL(new Blob([li.missingCSV(matches)],{type:'text/csv;charset=utf-8'}));
-  const link=document.createElement('a');link.href=u;link.download='unmatched-music.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+  download(li.missingCSV(matches),'text/csv;charset=utf-8','unmatched-music.csv');
  };
  $('importForget').onclick=()=>{
   if(working)return;
@@ -192,19 +217,21 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
     idsByKey.set(m.track.key,m.song.id);
     // Keep the first entry when multiple source versions point to the same local audio.
     if(replacements.has(m.song.id))continue;
-    replacements.set(m.song.id,li.updates(m.song,m.track,replace,cleanSong));
+    const updated=li.updates(m.song,m.track,replace,cleanSong);
+    replacements.set(m.song.id,draft.spotifyDirect?li.recordSpotifyTransfer(m.song,updated,m.track):updated);
    }
    const byId=new Map(songs.map(s=>[s.id,s]));
    const changes=[...replacements.values()].filter(n=>{const old=byId.get(n.id);return old&&(n.name!==old.name||n.artist!==old.artist||n.album!==old.album)});
    metaCount=changes.length;
    if(changes.length)await store(o=>{for(const n of changes)o.put(n)});
    metaSaved=true;
-   const next={likes:[...collections.likes],lists:collections.lists.map(p=>({...p,ids:[...p.ids]}))};
+   const next={...collections,likes:[...collections.likes],lists:collections.lists.map(p=>({...p,ids:[...p.ids]}))};
    const favorites=$('importFavorites').value;
    const likeIds=favorites==='all'?[...idsByKey.values()]:favorites==='marked'?draft.groups.filter(g=>g.kind==='likes').flatMap(g=>g.keys.map(k=>idsByKey.get(k)).filter(Boolean)):[];
    const priorLikes=new Set(next.likes);
    next.likes=[...new Set([...next.likes,...likeIds])];
-   const newLikes=next.likes.filter(id=>!priorLikes.has(id)).length;
+   const addedLikes=next.likes.filter(id=>!priorLikes.has(id));const newLikes=addedLikes.length;
+   if(draft.spotifyDirect&&addedLikes.length)next.spotifyLikes=[...new Set([...(next.spotifyLikes||[]),...addedLikes])];
    let playlists=0;
    if($('importPlaylists').checked)for(const g of draft.groups.filter(g=>g.kind==='playlist')){
     const ids=[...new Set(g.keys.map(k=>idsByKey.get(k)).filter(Boolean))];if(!ids.length)continue;
@@ -225,5 +252,55 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    message((metaSaved?'Song metadata was saved; playlists or preview may not have saved. ':'No metadata changes were committed. ')+err(e));
   }finally{busy=false;lock(false)}
  };
+
+ $('connectSpotify').onclick=async()=>{
+  if(!sp||busy||working||!db)return;
+  if(!navigator.onLine){message('Connect to the internet first.');return}
+  if(!confirm('Allow a one-time, read-only Spotify Liked Songs import? This will open Spotify to authorize access. The app will not upload your audio files or change your Spotify account.'))return;
+  lock(true);message('Opening Spotify authorization…');
+  try{await sp.authorize(window)}catch(e){message(e.message||String(e));lock(false)}
+ };
+ $('removeSpotifyData').onclick=async()=>{
+  if(working||busy||!db)return;
+  if(!confirm('Remove the direct Spotify preview, metadata transferred to local songs, and favorites added by direct Spotify import? Original audio, pre-existing likes, and later manual metadata edits will stay.'))return;
+  busy=true;lock(true);message('Removing direct Spotify import data…');
+  try{
+   const changes=songs.filter(s=>s.spotifyTransfer).map(li.removeSpotifyTransfer);
+   if(changes.length)await store(o=>{for(const s of changes)o.put(s)});
+   const directLikes=new Set(Array.isArray(collections.spotifyLikes)?collections.spotifyLikes:[]);
+   const next={...collections,likes:collections.likes.filter(id=>!directLikes.has(id))};delete next.spotifyLikes;
+   localStorage.setItem('pm-collections',JSON.stringify(next));collections=next;
+   try{const saved=JSON.parse(localStorage.getItem(dataKey)||'null');if(saved?.draft?.spotifyDirect)localStorage.removeItem(dataKey)}catch{}
+   if(draft?.spotifyDirect){draft=null;page=0;notices=[]}
+   await refresh();now(songs.find(s=>s.id===current));update();
+   message('Direct Spotify import data removed. You can revoke authorization from your Spotify account permissions.');
+  }catch(e){await refresh().catch(()=>{});message('Could not finish removing Spotify data: '+err(e))}
+  finally{busy=false;lock(false)}
+ };
+ async function restoreSpotifyCallback(){
+  if(!sp)return;
+  let callback;
+  try{callback=sp.takeCallback(window)}catch{callback={error:'Unable to restore Spotify sign-in. Open the website in a normal browser tab and try again.'}}
+  if(!callback)return;
+  // Remove any OAuth callback that an older release's service worker may have cached.
+  if('caches' in window)(async()=>{try{for(const name of await caches.keys()){if(!name.startsWith('playlistmanager'))continue;const c=await caches.open(name);for(const req of await c.keys()){const u=new URL(req.url);if(['code','state','error','error_description'].some(k=>u.searchParams.has(k)))await c.delete(req)}}}catch{}})();
+  source.value='Spotify';draft=null;notices=[];page=0;help();update();
+  dialog.showModal();lock(true);
+  try{
+   if(callback.error)throw Error(callback.error);
+   message('Connecting to Spotify…');
+   const data=await sp.readLiked(callback,p=>{
+    message(p.retryAfter?'Spotify is rate limiting requests. Retrying in '+p.retryAfter+' seconds…':'Reading Liked Songs: '+p.scanned+(p.total!==null?' / '+p.total:'')+'…');
+   });
+   if(!await libraryReady)throw Error('Your local library could not be loaded. Refresh and reconnect.');
+   if(!data.items.length){message('No importable Liked Songs were returned by Spotify.');return}
+   const parsed=li.parseText(JSON.stringify({playlistmanagerSpotifyTransfer:1,items:data.items}),'Spotify','SpotifyLikedSongs.json');
+   draft=li.combine([parsed]);
+   $('importFilter').value='all';$('importFavorites').value='marked';$('importReplace').checked=false;
+   if(data.skipped)notices.push(data.skipped+' unavailable or local-only Spotify entries were skipped.');
+   update();message('Spotify authorization complete. Review matches and apply, or export this list to use in the installed app. Access token discarded.');
+  }catch(e){draft=null;update();message(e.message||String(e))}finally{lock(false)}
+ }
  help();
+ restoreSpotifyCallback();
 })();

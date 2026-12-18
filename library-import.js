@@ -31,10 +31,11 @@ function spotifyTrack(item){
  const uri=t.uri||t.trackUri||t.spotifyTrackUri||t.spotify_uri||t.entityUri||t.external_urls?.spotify||t.id;
  if(typeof uri==='string'&&/^spotify:(?!track:)/.test(uri))return null;
  const ar=t.artists||t.artist||t.artistName||t.creator||t.creatorName;
- return track(t.trackName||t.name||t.title||t.entityName||t.track,ar,t.albumName||t.album?.name||t.album||t.albumShowName,uri,'Spotify',Array.isArray(ar)?ar[0]?.name||ar[0]:'');
+ return track(t.trackName||t.name||t.title||t.entityName||t.track,ar,t.albumName||t.album?.name||t.album||t.albumShowName,uri,'Spotify',Array.isArray(ar)?ar[0]?.name||ar[0]:t.primaryArtist||'');
 }
 function parseSpotify(s){
  const data=JSON.parse(s),out=result();
+ if(data?.playlistmanagerSpotifyTransfer===1)out.spotifyDirect=true;
  if(Array.isArray(data))addGroup(out,'Spotify import','library',data.map(spotifyTrack));
  else if(data&&typeof data==='object'){
   if(Array.isArray(data.tracks))addGroup(out,'Spotify Liked Songs','likes',data.tracks.map(spotifyTrack));
@@ -125,6 +126,7 @@ async function readFile(file,source){
 }
 function combine(parts){
  const out=result(),known=new Map();
+ if(parts.some(p=>p.spotifyDirect))out.spotifyDirect=true;
  for(const p of parts)for(const t of p.tracks)if(t.id&&t.title)known.set(t.source+'|'+t.id,t);
  const seen=new Map(),groups=new Map();let count=0;
  for(const p of parts){
@@ -176,8 +178,32 @@ function updates(s,t,replace,cleanSong=s=>s){
  if(t.album&&(replace||!s.album))next.album=t.album;
  return next;
 }
+// Record only the fields altered by a direct user-requested transfer, so deletion
+// restores their previous local values without overwriting later manual edits.
+function recordSpotifyTransfer(old,next,t){
+ if(!/^[A-Za-z0-9]{22}$/.test(t.id||''))return next;
+ const previous=old.spotifyTransfer,fields={...(previous?.fields||{})};
+ let changed=false;
+ for(const f of ['name','artist','album'])if(old[f]!==next[f]){
+  const prior=fields[f];
+  fields[f]={before:prior&&old[f]===prior.applied?prior.before:old[f],applied:next[f]};
+  changed=true;
+ }
+ return changed?{...next,spotifyTransfer:{id:t.id,fields}}:next;
+}
+function removeSpotifyTransfer(song){
+ const transfer=song.spotifyTransfer;
+ if(!transfer)return song;
+ const next={...song};
+ for(const f of ['name','artist','album']){
+  const entry=transfer.fields?.[f];
+  if(entry&&next[f]===entry.applied){if(entry.before===undefined)delete next[f];else next[f]=entry.before}
+ }
+ delete next.spotifyTransfer;
+ return next;
+}
 function csvValue(x){let s=String(x??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function missingCSV(matches){return '\uFEFF'+[['Title','Artist','Album','Source','Track ID','Status'],...matches.filter(m=>!m.song).map(({track:t,reason})=>[t.title,t.artist,t.album,t.source,t.id,reason])].map(r=>r.map(csvValue).join(',')).join('\r\n')}
-root.LibraryImport={parseText,readFile,combine,matchTracks,updates,missingCSV};
+root.LibraryImport={parseText,readFile,combine,matchTracks,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.LibraryImport;
 })(typeof globalThis!=='undefined'?globalThis:window);

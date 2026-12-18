@@ -1,1 +1,17 @@
-const CACHE='playlistmanager-v045';const FILES=['./','./index.html','./app.js?v=045','./library-import.js?v=045','./manifest.json','./icon-192.png','./icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('playlistmanager')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!/^https?:/.test(e.request.url)||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith((async()=>{const c=await caches.open(CACHE);try{const r=await fetch(e.request,{cache:'no-cache'});if(r.ok)await c.put(e.request,r.clone()).catch(()=>{});return r}catch{ return await c.match(e.request,{ignoreSearch:true})||(e.request.mode==='navigate'&&await c.match('./index.html'))||new Response('Offline',{status:503})}})())});
+const CACHE='playlistmanager-v046';
+const FILES=['./','./index.html','./app.js?v=046','./library-import.js?v=046','./spotify-connect.js?v=046','./spotify-privacy.html','./manifest.json','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('playlistmanager')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url);
+ if(e.request.method!=='GET'||!/^https?:/.test(u.protocol)||u.origin!==self.location.origin)return;
+ // OAuth redirects are one-use and must never be cached, including offline fallbacks.
+ if(['code','state','error','error_description'].some(k=>u.searchParams.has(k))){
+  e.respondWith(fetch(e.request,{cache:'no-store'}));return;
+ }
+ e.respondWith((async()=>{
+  const c=await caches.open(CACHE);
+  try{const r=await fetch(e.request,{cache:'no-cache'});if(r.ok)await c.put(e.request,r.clone()).catch(()=>{});return r}
+  catch{return await c.match(e.request,{ignoreSearch:true})||(e.request.mode==='navigate'&&await c.match('./index.html'))||new Response('Offline',{status:503})}
+ })())
+});
