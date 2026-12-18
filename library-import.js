@@ -362,7 +362,10 @@ function manualServiceUrl(song, service) {
 // Exact imported identifiers and catalog searches are deliberately distinct.
 function spotifyDestination(song) {
  if (!song) return null;
+
  const id = song.spotifyTransfer?.id;
+        console.log(song.name, id);
+    }
  if (/^[A-Za-z0-9]{22}$/.test(id || ''))
   return {url: 'https://open.spotify.com/track/' + id, linked: true};
  const q = encodeQuery(songSearchText(song));
