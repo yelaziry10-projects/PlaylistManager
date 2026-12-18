@@ -85,13 +85,23 @@
 #serviceTitle{display:block;font-size:17px;margin-top:14px;overflow-wrap:anywhere}
 #serviceArtist{display:block;margin-top:4px;overflow-wrap:anywhere}
 #serviceChoices{display:grid;gap:8px;margin-top:18px}
-#serviceLinkEditor{margin-top:14px;border-top:1px solid #424242;padding-top:12px}
-#serviceLinkEditor summary{cursor:pointer;font-size:14px;font-weight:600;color:#eee}
-#serviceLinkEditor p,#serviceLinkMessage{color:#bbb;font-size:12px;line-height:1.45;margin:10px 0}
-#serviceLinkEditor label{display:block;font-size:13px;margin:10px 0 5px}
-#serviceLinkEditor select,#serviceLinkEditor input{width:100%;min-width:0;background:#292929;border:1px solid #484848;border-radius:8px;padding:10px;color:white;font:inherit}
-#serviceLinkEditor .actions{margin-top:9px;gap:6px}
-#serviceLinkEditor button{font-size:13px;padding:10px}
+#serviceLinkEditor,#youtubeBeta{margin-top:14px;border-top:1px solid #424242;padding-top:12px}
+#serviceLinkEditor summary,#youtubeBeta summary{cursor:pointer;font-size:14px;font-weight:600;color:#eee}
+#serviceLinkEditor p,#serviceLinkMessage,#youtubeBeta p,#youtubeResultMessage{color:#bbb;font-size:12px;line-height:1.45;margin:10px 0}
+#serviceLinkEditor label,#youtubeBeta label{display:block;font-size:13px;margin:10px 0 5px}
+#serviceLinkEditor select,#serviceLinkEditor input,#youtubeBeta input{width:100%;min-width:0;background:#292929;border:1px solid #484848;border-radius:8px;padding:10px;color:white;font:inherit}
+#serviceLinkEditor .actions,#youtubeBeta .actions{margin-top:9px;gap:6px}
+#serviceLinkEditor button,#youtubeBeta button{font-size:13px;padding:10px}
+#youtubeBeta a,#youtubeResults a{color:#b5e7c7}
+#youtubeResults{border:1px solid #414141;border-radius:10px;margin-top:12px;padding:10px}
+#youtubeResults[hidden]{display:none!important}
+#youtubeResults h3{margin:0;font-size:15px}
+#youtubeResultList{display:grid;gap:7px;max-height:250px;overflow:auto}
+.youtubeResult{display:grid;gap:5px;padding:10px;background:#292929;border-radius:8px;overflow-wrap:anywhere}
+.youtubeResult strong{font-size:13px}.youtubeResult small{font-size:12px}
+.youtubeResult .actions{gap:5px;align-items:center}
+.youtubeResult button{font-size:12px;padding:8px;background:#3a3a3a}
+.youtubeResult a{font-size:12px;padding:6px}
 #serviceSaveLink{background:#1ed760;color:#101810;font-weight:600}
 .serviceChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#2b2b2b;border:1px solid #414141;color:white;border-radius:11px;text-decoration:none;min-height:60px}
 .serviceChoice strong{display:block;font-size:16px}
@@ -122,7 +132,7 @@
 </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.5.2</div>
+<div class="version">PlaylistManager · v0.5.3</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -145,6 +155,20 @@
 <div class="importHead"><h2 id="serviceHeading">Open in…</h2><button id="closeService" aria-label="Close music service chooser" autofocus>×</button></div>
 <strong id="serviceTitle"></strong><small id="serviceArtist"></small>
 <div id="serviceChoices"></div>
+<section id="youtubeResults" hidden aria-labelledby="youtubeResultHeading">
+<h3 id="youtubeResultHeading">YouTube search results</h3>
+<p id="youtubeResultMessage" role="status"></p>
+<div id="youtubeResultList"></div>
+</section>
+<details id="youtubeBeta">
+<summary>YouTube Music · personal beta</summary>
+<p>Use a browser-restricted YouTube Data API v3 key for this session only. It is kept in page memory, not committed to GitHub or saved in the browser database. Searches send song title and artist to Google. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Get a restricted key</a>.</p>
+<p>Uses YouTube API Services. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a>. Search results are temporary. A YouTube video may not be available in YouTube Music.</p>
+<label for="youtubeKey">Personal API key</label>
+<input id="youtubeKey" type="password" autocomplete="off" placeholder="AIza…" autocapitalize="off" spellcheck="false">
+<div class="actions"><button type="button" id="youtubeUseKey">Use key</button><button type="button" id="youtubeClearKey">Clear key and matches</button><button type="button" id="youtubeForgetMatch">Remove this match</button></div>
+<p id="youtubeKeyStatus" role="status"></p>
+</details>
 <details id="serviceLinkEditor">
 <summary>Save a direct track link</summary>
 <p>Copy a song's share link from Apple Music or YouTube Music and paste it here. This overrides the imported link until removed.</p>
@@ -214,10 +238,11 @@
 <div id="artResults"></div>
 </dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=052"></script>
-<script src="spotify-connect.js?v=052"></script>
-<script src="artwork-tools.js?v=052"></script>
-<script src="app.js?v=052"></script>
+<script src="library-import.js?v=053"></script>
+<script src="spotify-connect.js?v=053"></script>
+<script src="artwork-tools.js?v=053"></script>
+<script src="youtube-search.js?v=053"></script>
+<script src="app.js?v=053"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');

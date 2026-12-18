@@ -1,4 +1,4 @@
-# Playlist Manager v0.5.2 — learn the code
+# Playlist Manager v0.5.3 — learn the code
 
 This is a source-code walkthrough for Yousuf. The release ZIP contains the actual JavaScript, HTML/CSS, assets, and the service worker that you deploy. It is not a compiled executable. You can open those files and change them in VS Code.
 
@@ -18,6 +18,7 @@ Keep the original website's manifest, icons and deployment configuration. Do not
 | index.html | The HTML structure, buttons, dialogs, player, CSS styling, and a small script for mobile navigation. |
 | app.js | The main application: reading local files, saving to IndexedDB, rendering the song library, playback, artwork UI, the service menu, playlists and favorites. |
 | library-import.js | Pure logic for parsing exports, comparing song metadata, matching songs, preserving source IDs, and building service links. |
+| youtube-search.js | Optional YouTube API personal beta: request building, candidate matching and short-lived session links. |
 | spotify-connect.js | Spotify's authorization flow (PKCE), one-time saved-library requests, and the Spotify export. |
 | artwork-tools.js | Embedded artwork handling, matching artwork to releases, artwork history and restore/undo helpers. |
 | sw.js | Service worker: caches app files for offline use and refreshes the cached app when a version changes. |
@@ -244,3 +245,31 @@ The v0.5.1 web-search design in earlier sections still applies to unlinked YouTu
 - Apple Music URLs currently use the US storefront. If a track is unavailable in a region or not indexed, the user may need the share link of an available version.
 
 The ZIP contains all the deployable source files from this version. Keep a backup or use Git commits before experimenting with them.
+
+
+## 12. New in v0.5.3: YouTube Music personal beta
+
+Start by reading youtube-search.js. It is a small self-contained module. The
+private variables apiKey and matches are held in a closure, rather than stored
+permanently in the database. setKey() validates the shape of a Google key;
+search() makes one official API request using fetch(), with the key in an HTTP
+header. The URL contains the music-category filter and title/artist query, not
+the key. candidates() transforms the JSON response into an array of objects with
+id, title and channel. uniqueTopicMatch() uses filter() and returns a candidate
+only if exactly one title and artist Topic-channel name match. Channel titles are
+not verified artist identities; check the actual release.
+
+In app.js, findYoutubeTrack() is the async click handler. It obtains consent,
+sets busy to true, awaits search(), and either calls rememberMatch() and refreshes
+the chooser or displays results for selection. The try/catch/finally structure
+is similar to your own Apple Music handler. paintServiceChoices() reads any
+temporary match by local song ID and builds https://music.youtube.com/watch?v=...
+for a direct user click. Imported and manually pasted track links win over
+temporary results. No API key, search response or API-derived ID is kept in
+IndexedDB/localStorage. The memory-only test mode avoids permanent catalog data
+and requires re-entering the key after a reload.
+
+As with Apple Music, an unresolved match never silently links to a different song.
+Try changing the test matcher to recognize capitalization or to reject a different
+channel and explain why the artist check matters. The API uses video IDs, not
+Spotify or Apple IDs, and it does not provide a dedicated music-catalog lookup.

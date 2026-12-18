@@ -10,7 +10,7 @@ req.onerror=()=>{status(err(req.error));resolveLibraryReady(false)};
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade();resolveLibraryReady(true)}catch(e){status(err(e));resolveLibraryReady(false)}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.2`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.3`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
@@ -103,13 +103,118 @@ async function saveManualServiceLink(remove=false){
  }
 }
 
+// YouTube personal beta: no API key or API-sourced catalog data is written
+// to IndexedDB, localStorage, the repo, or our server.
+const ytSearch = window.YouTubeSearch;
+function updateYoutubeSetup(song) {
+ if (!ytSearch) return;
+ $('youtubeKeyStatus').textContent = ytSearch.hasKey()
+  ? 'Key active for this session.' : 'No API key active. Add a restricted key to search.';
+ $('youtubeClearKey').disabled = !ytSearch.hasKey();
+ $('youtubeForgetMatch').disabled = !ytSearch.getMatch(song?.id);
+}
+function clearYoutubeResults() {
+ $('youtubeResults').hidden = true;
+ $('youtubeResultList').replaceChildren();
+ $('youtubeResultMessage').textContent = '';
+}
+function youtubeMenuIsCurrent(song) {
+ return $('serviceDialog').open && serviceSongId === song.id;
+}
+function chooseYoutubeResult(song, id) {
+ if (busy || !youtubeMenuIsCurrent(song) || !ytSearch.rememberMatch(song.id, id)) return;
+ clearYoutubeResults();
+ paintServiceChoices(serviceEditorSong());
+ updateYoutubeSetup(song);
+}
+function showYoutubeResults(song, results) {
+ if (!youtubeMenuIsCurrent(song)) return;
+ const list = $('youtubeResultList');
+ list.replaceChildren();
+ $('youtubeResults').hidden = false;
+ $('youtubeResultMessage').textContent = results.length
+  ? 'Check the title and channel before choosing a video.'
+  : 'No results. You can still paste a direct share link.';
+ for (const result of results.slice(0, 25)) {
+  const row = document.createElement('div');
+  row.className = 'youtubeResult';
+  const title = document.createElement('strong');title.textContent = result.title;
+  const channel = document.createElement('small');channel.textContent = result.channel;
+  const actions = document.createElement('div');actions.className = 'actions';
+  const open = document.createElement('a');
+  open.href = ytSearch.musicUrl(result.id);open.target = '_blank';open.rel = 'noopener noreferrer';
+  open.textContent = 'Check in YouTube Music';
+  const choose = document.createElement('button');choose.type = 'button';choose.textContent = 'Use this track';
+  choose.onclick = () => chooseYoutubeResult(song, result.id);
+  actions.append(open, choose);row.append(title, channel, actions);list.append(row);
+ }
+}
+async function findYoutubeTrack(song, description) {
+ if (!ytSearch || busy) return;
+ if (!ytSearch.hasKey()) {
+  $('youtubeBeta').open = true;
+  $('youtubeKeyStatus').textContent = 'Add your restricted API key, then tap YouTube Music again.';
+  return;
+ }
+ if (!confirm('Search YouTube using this song title and artist?')) return;
+ busy = true;
+ clearYoutubeResults();
+ description.textContent = 'Finding track...';
+ try {
+  const cleaned = cleanSong(song);
+  const results = await ytSearch.search(cleaned);
+  if (!youtubeMenuIsCurrent(song)) return;
+  const match = ytSearch.uniqueTopicMatch(results, cleaned);
+  if (match && ytSearch.rememberMatch(song.id, match.id)) {
+   paintServiceChoices(serviceEditorSong());
+   updateYoutubeSetup(song);
+  } else {
+   description.textContent = 'Review matching videos below';
+   showYoutubeResults(song, results);
+  }
+ } catch (error) {
+  if (youtubeMenuIsCurrent(song)) {
+   description.textContent = error.message || 'YouTube search failed. Try again.';
+  }
+ } finally { busy = false; }
+}
+if (ytSearch) {
+ $('youtubeUseKey').onclick = () => {
+  if (busy) return;
+  try {
+   ytSearch.setKey($('youtubeKey').value);
+   $('youtubeKey').value = '';
+   clearYoutubeResults();
+   paintServiceChoices(serviceEditorSong());
+   updateYoutubeSetup(serviceEditorSong());
+   $('youtubeKeyStatus').textContent = 'Key active. Tap YouTube Music to search.';
+  } catch (error) { $('youtubeKeyStatus').textContent = error.message; }
+ };
+ $('youtubeClearKey').onclick = () => {
+  if (busy) return;
+  ytSearch.clearKey();$('youtubeKey').value = '';clearYoutubeResults();
+  paintServiceChoices(serviceEditorSong());updateYoutubeSetup(serviceEditorSong());
+ };
+ $('youtubeForgetMatch').onclick = () => {
+  if (busy) return;
+  ytSearch.forgetMatch(serviceSongId);clearYoutubeResults();
+  paintServiceChoices(serviceEditorSong());updateYoutubeSetup(serviceEditorSong());
+ };
+}
+
 function paintServiceChoices(song){
  if(!song)return;
  const dialog=$('serviceDialog'),choices=$('serviceChoices'),cleaned=cleanSong(song);
  $('serviceTitle').textContent=song.name||'Unknown title';
  $('serviceArtist').textContent=song.artist||'Unknown artist';
  choices.replaceChildren();
- for(const destination of window.LibraryImport.serviceDestinations(cleaned)){
+ for(const originalDestination of window.LibraryImport.serviceDestinations(cleaned)){
+  // A manually saved or imported link always takes priority over API search.
+  let destination = originalDestination;
+  if (ytSearch && destination.service === 'YouTube Music' && !destination.linked) {
+   const id = ytSearch.getMatch(song.id);
+   if (id) destination = {...destination, url:ytSearch.musicUrl(id), linked:true, webSearch:false, sessionMatch:true};
+  }
   const link=document.createElement('a');link.className='serviceChoice';link.href=destination.url;
   link.target='_blank';link.rel='noopener noreferrer';
   const action=destination.linked?'Open linked track on ':destination.webSearch?'Find a track via web search: ':'Search for this song on ';
@@ -121,7 +226,7 @@ function paintServiceChoices(song){
    name.replaceChildren(img);
   }
   const description=document.createElement('small');
-  description.textContent=destination.manual?'Saved direct link':destination.linked?'Linked track':destination.webSearch?'Find track via Google':'Search by title and artist';
+  description.textContent=destination.sessionMatch?'Matched this session · check recording':destination.manual?'Saved direct link':destination.linked?'Linked track':destination.webSearch?'Find track via Google':'Search by title and artist';
   const content=document.createElement('span');content.append(name,description);
   const arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
   link.append(content, arrow);
@@ -159,12 +264,21 @@ function paintServiceChoices(song){
           }
       };
   }
+  if (ytSearch && destination.service === 'YouTube Music' && !destination.linked) {
+   description.textContent = ytSearch.hasKey() ? 'Find track automatically' : 'Set up personal API key';
+   link.setAttribute('aria-label', 'Find YouTube Music track automatically');
+   link.onclick = event => {
+    event.preventDefault();
+    return findYoutubeTrack(song, description);
+   };
+  }
   choices.append(link);
  }
 }
 function openServiceMenu(song){
  if(!song)return;
  serviceSongId=song.id;
+ if (ytSearch) {clearYoutubeResults();$('youtubeBeta').open=false;updateYoutubeSetup(song)}
  paintServiceChoices(song);
  $('serviceLinkEditor').open=false;
  $('serviceLinkType').value='Apple Music';
