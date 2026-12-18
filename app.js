@@ -10,7 +10,7 @@ req.onerror=()=>{status(err(req.error));resolveLibraryReady(false)};
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade();resolveLibraryReady(true)}catch(e){status(err(e));resolveLibraryReady(false)}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.0`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.1`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
@@ -64,7 +64,46 @@ function spotifyAttribution(id){
  return spotifyLink(window.LibraryImport.spotifyDestination({spotifyTransfer:{id}}),false);
 }
 // One service chooser for every song, independent of import matching.
-function openServiceMenu(song){
+// Remember only the local song ID while the chooser is open; read fresh data
+// from the library before saving to avoid overwriting other song edits.
+let serviceSongId = null;
+function serviceEditorSong(){return songs.find(s=>s.id===serviceSongId)}
+function showManualServiceEditor(song){
+ const service=$('serviceLinkType').value;
+ const saved=window.LibraryImport.manualServiceUrl(song,service);
+ $('serviceLinkInput').value=saved;
+ $('serviceRemoveLink').disabled=!saved;
+ $('serviceLinkMessage').textContent='';
+}
+async function saveManualServiceLink(remove=false){
+ const song=serviceEditorSong(), service=$('serviceLinkType').value;
+ if(!song||busy)return;
+ const value=remove?'':$('serviceLinkInput').value.trim();
+ if(!remove&&!value){$('serviceLinkMessage').textContent='Paste a song share link first.';return}
+ let next;
+ try{next=window.LibraryImport.setManualServiceLink(song,service,value)}
+ catch(error){$('serviceLinkMessage').textContent=error.message;return}
+ busy=true;
+ $('serviceSaveLink').disabled=true;$('serviceRemoveLink').disabled=true;
+ const id=song.id;
+ try{
+  await save(next);await refresh();
+  const fresh=songs.find(s=>s.id===id);
+  if(current===id)now(fresh);
+  if($('serviceDialog').open&&serviceSongId===id){
+   paintServiceChoices(fresh);
+   showManualServiceEditor(fresh);
+   $('serviceLinkMessage').textContent=remove?'Saved override removed.':'Direct track link saved.';
+  }
+ }catch(error){
+  if(serviceSongId===id)$('serviceLinkMessage').textContent=err(error);
+ }finally{
+  busy=false;$('serviceSaveLink').disabled=false;
+  $('serviceRemoveLink').disabled=!window.LibraryImport.manualServiceUrl(serviceEditorSong(),$('serviceLinkType').value);
+ }
+}
+
+function paintServiceChoices(song){
  if(!song)return;
  const dialog=$('serviceDialog'),choices=$('serviceChoices'),cleaned=cleanSong(song);
  $('serviceTitle').textContent=song.name||'Unknown title';
@@ -73,22 +112,35 @@ function openServiceMenu(song){
  for(const destination of window.LibraryImport.serviceDestinations(cleaned)){
   const link=document.createElement('a');link.className='serviceChoice';link.href=destination.url;
   link.target='_blank';link.rel='noopener noreferrer';
-  link.setAttribute('aria-label',(destination.linked?'Open linked track on ':'Search for this song on ')+destination.service);
+  const action=destination.linked?'Open linked track on ':destination.webSearch?'Find a track via web search: ':'Search for this song on ';
+  link.setAttribute('aria-label',action+destination.service);
   const name=document.createElement('strong');name.textContent=destination.service;
   if(destination.service==='Spotify'){
    const img=document.createElement('img');img.src='./spotify-logo-white.png';img.alt='Spotify';
    img.onerror=()=>{name.textContent='Spotify'};
    name.replaceChildren(img);
   }
-  const description=document.createElement('small');description.textContent=destination.linked?'Linked track':'Search by title and artist';
+  const description=document.createElement('small');
+  description.textContent=destination.manual?'Saved direct link':destination.linked?'Linked track':destination.webSearch?'Find track via Google':'Search by title and artist';
   const content=document.createElement('span');content.append(name,description);
   const arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
   link.append(content,arrow);
   link.onclick=()=>dialog.close();
   choices.append(link);
  }
- if(!dialog.open)dialog.showModal();
 }
+function openServiceMenu(song){
+ if(!song)return;
+ serviceSongId=song.id;
+ paintServiceChoices(song);
+ $('serviceLinkEditor').open=false;
+ $('serviceLinkType').value='Apple Music';
+ showManualServiceEditor(song);
+ if(!$('serviceDialog').open)$('serviceDialog').showModal();
+}
+$('serviceLinkType').onchange=()=>showManualServiceEditor(serviceEditorSong());
+$('serviceSaveLink').onclick=()=>saveManualServiceLink();
+$('serviceRemoveLink').onclick=()=>saveManualServiceLink(true);
 function serviceSongAction(song,compact=false){
  if(!song)return null;
  const button=document.createElement('button');button.type='button';button.className='openService';

@@ -85,6 +85,14 @@
 #serviceTitle{display:block;font-size:17px;margin-top:14px;overflow-wrap:anywhere}
 #serviceArtist{display:block;margin-top:4px;overflow-wrap:anywhere}
 #serviceChoices{display:grid;gap:8px;margin-top:18px}
+#serviceLinkEditor{margin-top:14px;border-top:1px solid #424242;padding-top:12px}
+#serviceLinkEditor summary{cursor:pointer;font-size:14px;font-weight:600;color:#eee}
+#serviceLinkEditor p,#serviceLinkMessage{color:#bbb;font-size:12px;line-height:1.45;margin:10px 0}
+#serviceLinkEditor label{display:block;font-size:13px;margin:10px 0 5px}
+#serviceLinkEditor select,#serviceLinkEditor input{width:100%;min-width:0;background:#292929;border:1px solid #484848;border-radius:8px;padding:10px;color:white;font:inherit}
+#serviceLinkEditor .actions{margin-top:9px;gap:6px}
+#serviceLinkEditor button{font-size:13px;padding:10px}
+#serviceSaveLink{background:#1ed760;color:#101810;font-weight:600}
 .serviceChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#2b2b2b;border:1px solid #414141;color:white;border-radius:11px;text-decoration:none;min-height:60px}
 .serviceChoice strong{display:block;font-size:16px}
 .serviceChoice strong img{display:block;width:83px;height:auto}
@@ -114,7 +122,7 @@
 </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.5.0</div>
+<div class="version">PlaylistManager · v0.5.1</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -137,6 +145,16 @@
 <div class="importHead"><h2 id="serviceHeading">Open in…</h2><button id="closeService" aria-label="Close music service chooser" autofocus>×</button></div>
 <strong id="serviceTitle"></strong><small id="serviceArtist"></small>
 <div id="serviceChoices"></div>
+<details id="serviceLinkEditor">
+<summary>Save a direct track link</summary>
+<p>Copy a song's share link from Apple Music or YouTube Music and paste it here. This overrides the imported link until removed.</p>
+<label for="serviceLinkType">Service</label>
+<select id="serviceLinkType"><option>Apple Music</option><option>YouTube Music</option></select>
+<label for="serviceLinkInput">Song share URL</label>
+<input id="serviceLinkInput" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="actions"><button type="button" id="serviceSaveLink">Save link</button><button type="button" id="serviceRemoveLink">Remove override</button></div>
+<p id="serviceLinkMessage" role="status"></p>
+</details>
 </dialog>
 <dialog id="importDialog" aria-labelledby="importHeading">
 <div class="importHead"><h2 id="importHeading">Import music library</h2><button id="closeImport" aria-label="Close import">×</button></div>
@@ -196,10 +214,10 @@
 <div id="artResults"></div>
 </dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=050"></script>
-<script src="spotify-connect.js?v=050"></script>
-<script src="artwork-tools.js?v=050"></script>
-<script src="app.js?v=050"></script>
+<script src="library-import.js?v=051"></script>
+<script src="spotify-connect.js?v=051"></script>
+<script src="artwork-tools.js?v=051"></script>
+<script src="app.js?v=051"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');

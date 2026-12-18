@@ -15,7 +15,7 @@ const idOf=(v,source)=>{
   try{
    const u=new URL(s);
    if(u.protocol!=='https:'||u.hostname!=='music.apple.com'||u.username||u.password||u.port)return '';
-   const parts=u.pathname.split('/').filter(Boolean), kind=parts[1], last=parts[parts.length-1];
+   const parts=u.pathname.split('/').filter(Boolean), kind=['album','song'].includes(parts[0])?parts[0]:parts[1], last=parts[parts.length-1];
    const id=kind==='song'?last:kind==='album'?u.searchParams.get('i'):'';
    return /^[0-9]{1,20}$/.test(id||'')?id:'';
   }catch{return ''}
@@ -286,33 +286,110 @@ function recordServiceTransfer(old,next,t){
  if(t.source==='Apple Music'&&/^[0-9]{1,20}$/.test(t.id||''))return {...next,appleMusicId:t.id};
  return next;
 }
-function searchQuery(song){
- const title=String(song.name||'').trim(),artist=String(song.artist||'').trim();
- const query=[title,/^unknown(?: artist)?$/i.test(artist)?'':artist].filter(Boolean).join(' ');
- // Normalize malformed UTF-16 before URL encoding.
- return encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(query)));
+// SERVICE LINKS
+// Keep search text separate from URL encoding, so it can be reused in a web search.
+function songSearchText(song) {
+ const title = String(song.name || '').trim();
+ const artist = String(song.artist || '').trim();
+ return [title, /^unknown(?: artist)?$/i.test(artist) ? '' : artist]
+  .filter(Boolean).join(' ');
 }
+
+function encodeQuery(text) {
+ // Replace malformed UTF-16 before encoding spaces, ampersands, and Unicode.
+ return encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(text)));
+}
+
+// A browser search avoids the Apple/YouTube Music search paths that can lose
+// their query when an installed iOS app handles a universal link.
+function webTrackSearch(service, song) {
+ const site = service === 'Apple Music'
+  ? 'site:music.apple.com'
+  : 'site:music.youtube.com/watch';
+ return 'https://www.google.com/search?q=' +
+  encodeQuery([site, songSearchText(song)].filter(Boolean).join(' '));
+}
+
+// Validate shared HTTPS track links. Never store or open arbitrary URLs.
+// A manual ID is separate from an imported source ID, so removing the manual
+// override restores the original import rather than deleting imported data.
+function manualTrackId(service, value) {
+ try {
+  const url = new URL(String(value).trim());
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return '';
+  if (service === 'Apple Music') return idOf(url.href, service);
+  if (service === 'YouTube Music') {
+   const allowed = ['music.youtube.com', 'www.youtube.com', 'youtube.com', 'm.youtube.com'];
+   const id = allowed.includes(url.hostname) && url.pathname === '/watch'
+    ? url.searchParams.get('v')
+    : url.hostname === 'youtu.be' ? url.pathname.slice(1) : '';
+   return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : '';
+  }
+ } catch {}
+ return '';
+}
+
+const manualFields = {
+ 'Apple Music': 'manualAppleMusicId',
+ 'YouTube Music': 'manualYoutubeMusicId'
+};
+
+// Return a NEW song object: only its manually saved link changes.
+function setManualServiceLink(song, service, value) {
+ const field = Object.prototype.hasOwnProperty.call(manualFields, service) ? manualFields[service] : '';
+ if (!field) throw Error('Choose Apple Music or YouTube Music.');
+ const next = {...song};
+ if (!String(value || '').trim()) {
+  delete next[field];
+  return next;
+ }
+ const id = manualTrackId(service, value);
+ if (!id) throw Error('Paste a valid share link to an individual track, not a homepage or playlist.');
+ next[field] = id;
+ return next;
+}
+
+function manualServiceUrl(song, service) {
+ const field = Object.prototype.hasOwnProperty.call(manualFields, service) ? manualFields[service] : '';
+ const id = song?.[field];
+ if (service === 'Apple Music' && /^[0-9]{1,20}$/.test(id || ''))
+  return 'https://music.apple.com/us/song/' + id;
+ if (service === 'YouTube Music' && /^[A-Za-z0-9_-]{11}$/.test(id || ''))
+  return 'https://music.youtube.com/watch?v=' + id;
+ return '';
+}
+
 // Exact imported identifiers and catalog searches are deliberately distinct.
-function spotifyDestination(song){
- if(!song)return null;
- const id=song.spotifyTransfer?.id;
- if(/^[A-Za-z0-9]{22}$/.test(id||''))return {url:'https://open.spotify.com/track/'+id,linked:true};
- const q=searchQuery(song);
- return {url:'https://open.spotify.com/search'+(q?'/'+q:''),linked:false};
+function spotifyDestination(song) {
+ if (!song) return null;
+ const id = song.spotifyTransfer?.id;
+ if (/^[A-Za-z0-9]{22}$/.test(id || ''))
+  return {url: 'https://open.spotify.com/track/' + id, linked: true};
+ const q = encodeQuery(songSearchText(song));
+ return {url: 'https://open.spotify.com/search' + (q ? '/' + q : ''), linked: false};
 }
-function serviceDestinations(song){
- if(!song)return [];
- const q=searchQuery(song);
- const apple=/^[0-9]{1,20}$/.test(song.appleMusicId||'');
- const youtube=/^[A-Za-z0-9_-]{11}$/.test(song.youtubeMusicId||'');
+
+function serviceDestinations(song) {
+ if (!song) return [];
+ const appleManual = manualServiceUrl(song, 'Apple Music');
+ const youtubeManual = manualServiceUrl(song, 'YouTube Music');
+ const appleImported = /^[0-9]{1,20}$/.test(song.appleMusicId || '')
+  ? 'https://music.apple.com/us/song/' + song.appleMusicId : '';
+ const youtubeImported = /^[A-Za-z0-9_-]{11}$/.test(song.youtubeMusicId || '')
+  ? 'https://music.youtube.com/watch?v=' + song.youtubeMusicId : '';
+ // Prefer the user's explicit link, then an imported ID, then a search.
+ const apple = appleManual || appleImported;
+ const youtube = youtubeManual || youtubeImported;
  return [
-  {service:'Spotify',...spotifyDestination(song)},
-  {service:'Apple Music',url:apple?'https://music.apple.com/us/song/'+song.appleMusicId:'https://music.apple.com/us/search'+(q?'?term='+q:''),linked:apple},
-  {service:'YouTube Music',url:youtube?'https://music.youtube.com/watch?v='+song.youtubeMusicId:'https://music.youtube.com/search'+(q?'?q='+q:''),linked:youtube}
+  {service: 'Spotify', ...spotifyDestination(song)},
+  {service: 'Apple Music', url: apple || webTrackSearch('Apple Music', song),
+   linked: !!apple, manual: !!appleManual, webSearch: !apple},
+  {service: 'YouTube Music', url: youtube || webTrackSearch('YouTube Music', song),
+   linked: !!youtube, manual: !!youtubeManual, webSearch: !youtube}
  ];
 }
 function csvValue(x){let s=String(x??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function missingCSV(matches){return '\uFEFF'+[['Title','Artist','Album','Source','Track ID','Status'],...matches.filter(m=>!m.song).map(({track:t,reason})=>[t.title,t.artist,t.album,t.source,t.id,reason])].map(r=>r.map(csvValue).join(',')).join('\r\n')}
-root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer,spotifyDestination,serviceDestinations,recordServiceTransfer};
+root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer,spotifyDestination,serviceDestinations,recordServiceTransfer,setManualServiceLink,manualServiceUrl};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.LibraryImport;
 })(typeof globalThis!=='undefined'?globalThis:window);
