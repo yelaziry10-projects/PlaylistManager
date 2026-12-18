@@ -244,8 +244,8 @@ function updates(s,t,replace,cleanSong=s=>s){
  if(t.album&&(replace||!s.album))next.album=t.album;
  return next;
 }
-// Record only the fields altered by a direct user-requested transfer, so deletion
-// restores their previous local values without overwriting later manual edits.
+// Record the source link for every applied Spotify match, even when the metadata
+// already agrees. Track only altered fields for safe removal of imported data.
 function recordSpotifyTransfer(old,next,t){
  if(!/^[A-Za-z0-9]{22}$/.test(t.id||''))return next;
  const previous=old.spotifyTransfer,fields={...(previous?.fields||{})};
@@ -255,7 +255,7 @@ function recordSpotifyTransfer(old,next,t){
   fields[f]={before:prior&&old[f]===prior.applied?prior.before:old[f],applied:next[f]};
   changed=true;
  }
- return changed?{...next,spotifyTransfer:{id:t.id,fields}}:next;
+ return changed||previous?.id!==t.id?{...next,spotifyTransfer:{id:t.id,fields}}:next;
 }
 function removeSpotifyTransfer(song){
  const transfer=song.spotifyTransfer;

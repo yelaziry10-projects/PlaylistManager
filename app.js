@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id), a=$('audio');
+const $=id=>document.getElementById(id), a=$('audio'), artTools=window.ArtworkTools;
 let db,songs=[],current=null,url,shuffle=false,repeat=false,busy=false;
 const status=s=>$('status').textContent=s;
 const err=e=>`${e?.name||'Error'}: ${e?.message||e}`;
@@ -10,20 +10,42 @@ req.onerror=()=>{status(err(req.error));resolveLibraryReady(false)};
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade();resolveLibraryReady(true)}catch(e){status(err(e));resolveLibraryReady(false)}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.7`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.8`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
-function tags(buffer){const b=new Uint8Array(buffer), out={};if(b.length<10||String.fromCharCode(...b.subarray(0,3))!=='ID3')return out;const v=b[3];if(v!==3&&v!==4)return out;if(b[5]&128)return out;const end=Math.min(b.length,10+syncsafe(b,6));let p=10;const view=new DataView(buffer);if(b[5]&64){if(p+4>end)return out;p+=v===4?syncsafe(b,p):4+view.getUint32(p)}while(p+10<=end){const id=String.fromCharCode(...b.subarray(p,p+4));if(!/^[A-Z0-9]{4}$/.test(id))break;const n=v===4?syncsafe(b,p+4):view.getUint32(p+4);const flags=b[p+9];p+=10;if(!n||p+n>end)break;const f=b.subarray(p,p+n);p+=n;if(flags)continue;try{const key={TIT2:'name',TPE1:'artist',TALB:'album'}[id];if(key)out[key]=text(f.subarray(1),f[0]);if(id==='APIC'&&f.length>5){let q=1;while(q<f.length&&f[q])q++;const mime=text(f.subarray(1,q),0);q+=2;const wide=f[0]===1||f[0]===2;while(q<f.length&&(wide?(f[q]!==0||f[q+1]!==0):f[q]!==0))q+=wide?2:1;q+=wide?2:1;if(q<f.length&&f.length-q<5000000&&/^image\/(jpeg|png|webp)$/i.test(mime)){out.cover=f.slice(q).buffer;out.coverType=mime}}}catch(e){console.warn(e)}}return out}
+function tags(buffer){const b=new Uint8Array(buffer), out={};if(b.length<10||String.fromCharCode(...b.subarray(0,3))!=='ID3')return artTools?.embeddedM4aCover(buffer)||out;const v=b[3];if(v!==3&&v!==4)return out;if(b[5]&128)return out;const end=Math.min(b.length,10+syncsafe(b,6));let p=10;const view=new DataView(buffer);if(b[5]&64){if(p+4>end)return out;p+=v===4?syncsafe(b,p):4+view.getUint32(p)}while(p+10<=end){const id=String.fromCharCode(...b.subarray(p,p+4));if(!/^[A-Z0-9]{4}$/.test(id))break;const n=v===4?syncsafe(b,p+4):view.getUint32(p+4);const flags=b[p+9];p+=10;if(!n||p+n>end)break;const f=b.subarray(p,p+n);p+=n;if(flags)continue;try{const key={TIT2:'name',TPE1:'artist',TALB:'album'}[id];if(key)out[key]=text(f.subarray(1),f[0]);if(id==='APIC'&&f.length>5){let q=1;while(q<f.length&&f[q])q++;const mime=text(f.subarray(1,q),0);q+=2;const wide=f[0]===1||f[0]===2;while(q<f.length&&(wide?(f[q]!==0||f[q+1]!==0):f[q]!==0))q+=wide?2:1;q+=wide?2:1;if(q<f.length&&f.length-q<5000000&&/^image\/(jpeg|png|webp)$/i.test(mime)){out.cover=f.slice(q).buffer;out.coverType=mime}}}catch(e){console.warn(e)}}return out}
 function sized(u,n){return u.replace(/\/\d+x\d+bb(?=\.)/,`/${n}x${n}bb`)}
-function cover(el,s){el.replaceChildren();el.textContent='♫';if(!s)return;const big=el.id==='nowCover';const sources=[];if(s.customCover)sources.push(s.customCover);if(s.artworkCache)sources.push(s.artworkCache);if(s.artwork&&/^https:\/\//.test(s.artwork))sources.push(...(big?[1000,600,300,100]:[160,300,100]).map(n=>sized(s.artwork,n)));if(s.cover)sources.push(new Blob([s.cover],{type:s.coverType||'image/jpeg'}));const img=document.createElement('img');img.alt='';img.style.visibility='hidden';img.decoding='async';el.append(img);let i=0;function next(){if(img.parentNode!==el)return;if(i>=sources.length){img.remove();return}const v=sources[i++], local=v instanceof Blob, src=local?URL.createObjectURL(v):v;img.onload=()=>{if(local)URL.revokeObjectURL(src);img.style.visibility='visible'};img.onerror=()=>{if(local)URL.revokeObjectURL(src);next()};img.src=src}next()}
+function coverSources(s,big){
+ const custom=s.customCover?[s.customCover]:[];
+ const remote=[...(s.artworkCache?[s.artworkCache]:[]),...(s.artwork&&/^https:\/\//.test(s.artwork)?(big?[1000,600,300,100]:[160,300,100]).map(n=>sized(s.artwork,n)):[])];
+ const embedded=s.cover?[new Blob([s.cover],{type:s.coverType||'image/jpeg'})]:[];
+ if(s.coverMode==='embedded')return s.coverLocked?embedded:[...embedded,...custom,...remote];
+ if(s.coverMode==='lookup')return s.coverLocked?remote:[...remote,...custom,...embedded];
+ if(s.coverMode==='custom'&&s.coverLocked)return custom;
+ return [...custom,...remote,...embedded];
+}
+function cover(el,s){el.replaceChildren();el.textContent='♫';if(!s)return;const sources=coverSources(s,el.id==='nowCover');
+ if(!sources.length)return;
+ const img=document.createElement('img');img.alt='';img.style.visibility='hidden';img.decoding='async';el.append(img);let i=0;
+ function next(){if(img.parentNode!==el)return;if(i>=sources.length){img.remove();return}const v=sources[i++], local=v instanceof Blob, src=local?URL.createObjectURL(v):v;img.onload=()=>{if(local)URL.revokeObjectURL(src);img.style.visibility='visible'};img.onerror=()=>{if(local)URL.revokeObjectURL(src);next()};img.src=src}next()
+}
 function cleanSong(s){let name=s.name.replace(/^\d+\s*[-.]\s*/, '').replace(/\s*[\[(](?:official|audio|video|lyrics|hd|4k|visualizer)[^\])]*[\])]/gi,'').trim();let artist=s.artist||'';if(/^unknown artist$/i.test(artist))artist='';const parts=name.split(/\s+[-–—]\s+/);if(parts.length>1&&(!artist||normArt(parts[0])===normArt(artist))){artist=artist||parts.shift();if(parts.length>1&&normArt(parts[0])===normArt(artist))parts.shift();name=parts.join(' - ')}return {...s,name,artist}}
 const normArt=x=>(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
 function imageWorks(src,ms=4500){return new Promise(resolve=>{const im=new Image();let timer;const done=ok=>{clearTimeout(timer);im.onload=im.onerror=null;resolve(ok)};im.onload=()=>done(im.naturalWidth>0);im.onerror=()=>done(false);timer=setTimeout(()=>done(false),ms);im.src=src})}
-async function validCover(s){for(const v of [s.artworkCache,s.cover&&new Blob([s.cover],{type:s.coverType||'image/jpeg'})]){if(!v)continue;const u=URL.createObjectURL(v);try{if(await imageWorks(u))return true}finally{URL.revokeObjectURL(u)}}return !!(s.artwork&&await imageWorks(sized(s.artwork,100)))}
+async function validCover(s){
+ let checkedRemote=false;
+ for(const v of coverSources(s,false)){
+  if(!v||typeof v==='string'&&checkedRemote)continue;
+  if(typeof v==='string')checkedRemote=true;
+  const local=v instanceof Blob,u=local?URL.createObjectURL(v):v;
+  try{if(await imageWorks(u))return true}finally{if(local)URL.revokeObjectURL(u)}
+ }
+ return false;
+}
 async function cacheArt(u){const c=new AbortController();const timer=setTimeout(()=>c.abort(),3500);try{const r=await fetch(sized(u,600),{signal:c.signal});if(!r.ok)return null;const blob=await r.blob();if(!blob.type.startsWith('image/')||blob.size>5000000)return null;const tmp=URL.createObjectURL(blob);try{return await imageWorks(tmp)?blob:null}finally{URL.revokeObjectURL(tmp)}}catch{return null}finally{clearTimeout(timer)}}
-async function applyArt(s,r){const artwork=r.artworkUrl100;const artworkCache=await cacheArt(artwork);return {...s,artwork,artworkCache}}
-async function customArt(s){if(busy)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{const f=input.files[0];if(!f||busy)return;busy=true;try{const u=URL.createObjectURL(f);let blob;try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Image conversion failed')}finally{URL.revokeObjectURL(u)}await save({...s,customCover:blob});await refresh();now(songs.find(x=>x.id===current));status('Custom cover saved')}catch(e){status(err(e))}finally{busy=false}};input.click()}
+async function applyArt(s,r,manual=false){const artwork=r.artworkUrl100;const artworkCache=await cacheArt(artwork);if(!artworkCache&&!await imageWorks(artwork))throw Error('This cover cannot be loaded. No changes were made.');return artTools.selectCover(s,{artwork,artworkCache,coverMode:'lookup',coverLocked:manual||!!s.coverLocked})}
+async function customArt(s){if(busy)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{const f=input.files[0];if(!f||busy)return;busy=true;try{const u=URL.createObjectURL(f);let blob;try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Image conversion failed')}finally{URL.revokeObjectURL(u)}await save(artTools.selectCover(s,{customCover:blob,coverMode:'custom',coverLocked:true}));await refresh();now(songs.find(x=>x.id===current));status('Custom cover saved')}catch(e){status(err(e))}finally{busy=false}};input.click()}
 // Official Spotify branding only identifies data obtained from Spotify. No third-party
 // artwork/audio is imported through its API, and the link returns to the source track.
 function spotifyAttribution(id){
@@ -44,35 +66,104 @@ async function editSong(s){
  const name=prompt('Song title',cleanSong(s).name);if(name===null)return;
  const artist=prompt('Artist',cleanSong(s).artist||'');if(artist===null)return;
  const album=prompt('Album (optional)',s.album||'');if(album===null)return;
- busy=true;$('import').disabled=true;$('artwork').disabled=true;
+ busy=true;$('import').disabled=true;$('artwork').disabled=true;let updated;
  try{
- let updated={...s,name:name.trim()||s.name,artist:artist.trim(),album:album.trim(),metadataVersion:1};
- await save(updated);await refresh();if(current===s.id)now(updated);
- if(!confirm('Search iTunes for HD artwork using this title and artist?'))return;
- status('Searching for '+updated.name);
- const data=await lookup({...updated,album:''});
- const norm=x=>(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
- const results=(data.results||[]).filter(r=>r.artworkUrl100);
- const hit=results.find(r=>norm(r.trackName)===norm(updated.name)&&(!updated.artist||norm(r.artistName)===norm(updated.artist)));
- let selected=hit;
- if(!selected&&results.length){const choices=results.slice(0,8);const answer=prompt('Choose a cover (number), or cancel:\n'+choices.map((r,i)=>`${i+1}. ${r.trackName} — ${r.artistName} (${r.collectionName||''})`).join('\n'));if(answer!==null)selected=choices[Number(answer)-1]}
- if(!selected){status('Metadata saved. No cover selected.');return}
- updated=await applyArt(updated,selected);await save(updated);await refresh();if(current===s.id)now(updated);status('Song information and HD cover saved.');
- }catch(e){status(err(e))}finally{busy=false;$('import').disabled=false;$('artwork').disabled=false}
+  updated={...s,name:name.trim()||s.name,artist:artist.trim(),album:album.trim(),metadataVersion:1};
+  await save(updated);await refresh();if(current===s.id)now(updated);
+  status('Song information saved. Artwork unchanged.');
+ }catch(e){status(err(e));updated=null}
+ finally{busy=false;$('import').disabled=false;$('artwork').disabled=false}
+ if(updated&&confirm('Search Apple Music for another cover? The title, artist and album will be sent to Apple. Your current cover stays until you select a new one.'))openArtworkPicker(updated,true);
+}
+let artPickerSong=null,artPickerWorking=false;
+function lockArtworkPicker(on){
+ artPickerWorking=on;$('artClose').disabled=on;$('artLookup').disabled=on;$('artQuery').disabled=on;
+ for(const b of $('artResults').querySelectorAll('button'))b.disabled=on;
+}
+function closeArtworkPicker(){
+ if(artPickerWorking)return;
+ if($('artworkDialog').open)$('artworkDialog').close();
+ artPickerSong=null;busy=false;$('import').disabled=false;$('artwork').disabled=false;
+}
+async function openArtworkPicker(s,confirmed=false){
+ if(busy||!s)return;
+ if(!confirmed&&!confirm('Search Apple Music for artwork? The search text (title, artist and album) will be sent to Apple.'))return;
+ artPickerSong=s;busy=true;$('import').disabled=true;$('artwork').disabled=true;
+ $('artTrack').textContent=s.name;$('artAlbum').textContent=[s.artist||'Unknown artist',s.album].filter(Boolean).join(' · ');cover($('artCurrent'),s);
+ $('artQuery').value=[s.artist,s.name,s.album].filter(Boolean).join(' ');$('artResults').replaceChildren();
+ $('artworkDialog').showModal();await findArtworkChoices();
+}
+async function findArtworkChoices(){
+ if(artPickerWorking||!artPickerSong)return;
+ const q=$('artQuery').value.trim();if(!q){$('artStatus').textContent='Enter an artist, album or song title.';return}
+ lockArtworkPicker(true);$('artResults').replaceChildren();$('artStatus').textContent='Searching artwork…';
+ try{
+  const data=await lookup({name:q});
+  const results=artTools.rankArtwork(data.results||[],artPickerSong).slice(0,36);
+  if(!results.length){$('artStatus').textContent='No covers found. Try searching for the album name instead.';return}
+  $('artStatus').textContent=results.length+' cover options. Select the release that has the artwork you want.';
+  for(const item of results){
+   const r=item.r,b=document.createElement('button'),im=document.createElement('img'),album=document.createElement('strong'),sub=document.createElement('small');
+   b.className='artResult';im.alt='Album artwork';im.loading='lazy';im.referrerPolicy='no-referrer';im.src=sized(r.artworkUrl100,300);
+   im.onerror=()=>{im.onerror=null;if(im.src!==r.artworkUrl100)im.src=r.artworkUrl100};
+   album.textContent=r.collectionName||r.trackName||'Unknown release';
+   sub.textContent=[r.artistName,r.trackName].filter(Boolean).join(' · ');
+   b.append(im,album,sub);
+   if(item.album){const badge=document.createElement('span');badge.className='artExact';badge.textContent='Exact album';b.append(badge)}
+   b.onclick=()=>chooseArtworkResult(r);$('artResults').append(b);
+  }
+ }catch(e){$('artStatus').textContent=err(e)}finally{lockArtworkPicker(false)}
+}
+async function chooseArtworkResult(r){
+ if(artPickerWorking||!artPickerSong)return;
+ lockArtworkPicker(true);$('artStatus').textContent='Saving selected album cover…';
+ try{
+  const updated=await applyArt(artPickerSong,r,true);
+  await save(updated);await refresh();now(songs.find(x=>x.id===current));
+  status('Cover saved and locked for '+updated.name+(updated.artworkCache?'.':'. This cover needs internet access.'));lockArtworkPicker(false);closeArtworkPicker();
+ }catch(e){$('artStatus').textContent=err(e);lockArtworkPicker(false)}
+}
+$('artClose').onclick=closeArtworkPicker;
+$('artLookup').onclick=findArtworkChoices;
+$('artQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findArtworkChoices()}});
+$('artworkDialog').addEventListener('cancel',e=>{e.preventDefault();closeArtworkPicker()});
+async function restoreEmbeddedCover(s){
+ if(busy)return;
+ busy=true;
+ try{
+  let tagsFound=s.cover?{cover:s.cover,coverType:s.coverType}:null;
+  if(!tagsFound){const buffer=s.buffer||await s.blob?.arrayBuffer();if(buffer)tagsFound=tags(buffer)}
+  if(!tagsFound?.cover){status('No original embedded cover was found. Choose an album cover manually or upload an image.');return}
+  const embedded=new Blob([tagsFound.cover],{type:tagsFound.coverType||'image/jpeg'}),u=URL.createObjectURL(embedded);
+  try{if(!await imageWorks(u)){status('The embedded cover is unreadable. Choose an album cover manually.');return}}finally{URL.revokeObjectURL(u)}
+  if(!confirm('Restore the artwork embedded in this local audio file? You can undo the change.'))return;
+  const updated=artTools.selectCover(s,{cover:tagsFound.cover,coverType:tagsFound.coverType,coverMode:'embedded',coverLocked:true});
+  await save(updated);await refresh();now(songs.find(x=>x.id===current));status('Original embedded cover restored and locked.');
+ }catch(e){status(err(e))}finally{busy=false}
+}
+async function undoArtwork(s){
+ if(busy)return;
+ const previous=artTools.undoCover(s);if(!previous){status('No earlier cover has been saved. Try Restore original cover instead.');return}
+ busy=true;
+ try{await save(previous);await refresh();now(songs.find(x=>x.id===current));status('Previous cover restored.')}catch(e){status(err(e))}finally{busy=false}
+}
+async function toggleCoverLock(s){
+ if(busy)return;busy=true;
+ try{if(!s.coverLocked&&!coverSources(s,false).length){status('There is no cover to lock. Choose an album cover first.');return}const mode=s.coverMode||(s.customCover?'custom':s.artworkCache||s.artwork?'lookup':'embedded');await save({...s,coverMode:mode,coverLocked:!s.coverLocked});await refresh();status(s.coverLocked?'Automatic cover repair unlocked.':'Current cover locked.')}catch(e){status(err(e))}finally{busy=false}
 }
 // iTunes search uses JSONP in browsers; only title/artist/album are sent, never audio.
 function lookup(s){return new Promise((resolve,reject)=>{const cb='art_'+Math.random().toString(36).slice(2);const script=document.createElement('script');let timer;const done=(e,data)=>{clearTimeout(timer);script.remove();delete window[cb];e?reject(e):resolve(data)};window[cb]=data=>done(null,data);script.onerror=()=>done(new Error('Artwork service unavailable'));timer=setTimeout(()=>done(new Error('Artwork lookup timed out')),10000);script.src='https://itunes.apple.com/search?entity=song&limit=35&term='+encodeURIComponent([s.artist,s.name,s.album].filter(Boolean).join(' '))+'&callback='+cb;document.head.append(script)})}
-function matchArt(results,s){const title=normArt(s.name),artist=normArt(s.artist);const clean=x=>normArt((x||'').replace(/\s*[\[(](?:feat\.?|ft\.?|remaster|explicit|clean|radio edit)[^\])]*[\])]/gi,''));return results.filter(r=>r.artworkUrl100).map(r=>{const t=clean(r.trackName),a=normArt(r.artistName);const titleScore=t===title||t===clean(s.name)?10:0;const artistScore=!artist?0:(a===artist?6:(a.includes(artist)||artist.includes(a))&&a?4:-20);return {r,score:titleScore+artistScore+(s.album&&normArt(r.collectionName)===normArt(s.album)?3:0),titleScore}}).filter(x=>x.titleScore&&x.score>=10).sort((a,b)=>b.score-a.score)[0]?.r}
+function matchArt(results,s){return artTools.automaticArtwork(results,s)}
 if($('artwork'))$('artwork').onclick=async()=>{
  if(!db||busy){status('Library is busy or still loading. Try again shortly.');return}
  if(!confirm('Check missing and broken covers? Song metadata is sent to Apple.'))return;
  busy=true;$('import').disabled=true;$('artwork').disabled=true;
  let found=0,failed=0,unmatched=0,skipped=0,lastError='';
- try{const pending=songs.filter(s=>!s.customCover);for(const [i,s] of pending.entries()){
+ try{const pending=songs.filter(s=>!s.customCover&&!s.coverLocked);for(const [i,s] of pending.entries()){
  status(`Checking ${i+1}/${pending.length}: ${s.name}`);
- try{if(await validCover(s)){skipped++;continue}const cleaned=cleanSong(s);let hit;const queries=[{...cleaned,album:''}];if(cleaned.album)queries.push(cleaned);for(const q of queries){const data=await lookup(q);hit=matchArt(data.results||[],cleaned);await new Promise(r=>setTimeout(r,3100));if(hit)break}if(hit&&await imageWorks(hit.artworkUrl100)){await save(await applyArt(s,hit));found++}else unmatched++;
+ try{if(await validCover(s)){skipped++;continue}const cleaned=cleanSong(s);let hit;const queries=[cleaned];for(const q of queries){const data=await lookup(q);hit=matchArt(data.results||[],cleaned);await new Promise(r=>setTimeout(r,3100));if(hit)break}if(hit&&await imageWorks(hit.artworkUrl100)){await save(await applyArt(s,hit));found++}else unmatched++;
  }catch(e){failed++;lastError=e.message||String(e)}
- }await refresh();now(songs.find(s=>s.id===current));status(`Covers fixed: ${found} · Already working: ${skipped} · No match: ${unmatched} · Errors: ${failed}${lastError?' · '+lastError:''}`);
+ }await refresh();now(songs.find(s=>s.id===current));status(`Covers fixed: ${found} · Already working: ${skipped} · Needs manual selection: ${unmatched} · Errors: ${failed}${lastError?' · '+lastError:''}`);
  }catch(e){status(err(e))}finally{busy=false;$('import').disabled=false;$('artwork').disabled=false}
 };
 $('search').oninput=render;$('import').onclick=()=>{if(db&&!busy)$('files').click()};
@@ -90,7 +181,13 @@ function syncHeart(){const b=$('nowLike');if(b){b.textContent=collections.likes.
 function choose(v){view=v;$('search').value='';render();window.scrollTo(0,0)}
 function createList(){const name=prompt('Playlist name');if(!name?.trim())return;const p={id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[]};collections.lists.push(p);persist();choose(p.id)}
 function collectionUI(){const el=$('collections');if(!el)return;el.replaceChildren();function button(label,fn,selected=false){const b=document.createElement('button');b.textContent=label;b.onclick=fn;if(selected)b.classList.add('active');el.append(b);return b}button('All songs',()=>choose('all'),view==='all');button('♥ Liked Songs',()=>choose('likes'),view==='likes');for(const p of collections.lists){const b=button(p.name,()=>choose(p.id),view===p.id);const s=p.ids.map(id=>songs.find(x=>x.id===id)).find(x=>x&&(x.cover||x.artwork));if(s){const art=document.createElement('span');art.className='cover playlistCover';cover(art,s);b.prepend(art)}}button('+ Playlist',createList);const p=collections.lists.find(x=>x.id===view);if(p){button('Rename',()=>{const n=prompt('Playlist name',p.name);if(n?.trim()){p.name=n.trim();persist();render()}});button('Delete playlist',()=>{if(confirm('Delete playlist only?')){collections.lists=collections.lists.filter(x=>x!==p);persist();choose('all')}})}if(view!=='all')button('▶ Play',()=>{queue=scope().map(s=>s.id);load(scope()[0])});}
-function songMenu(s){const options=['1. Edit metadata / find HD cover','0. Upload custom cover',...collections.lists.map((p,i)=>`${i+2}. ${p.ids.includes(s.id)?'Remove from':'Add to'} ${p.name}`),`${collections.lists.length+2}. Create playlist with song`];const answer=prompt(options.join('\n'),'1');if(answer===null)return;const n=Number(answer);if(answer.trim()==='0'){customArt(s);return}if(n===1){editSong(s);return}if(n===collections.lists.length+2){const name=prompt('Playlist name');if(name?.trim()){collections.lists.push({id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[s.id]});persist();render()}return}const p=collections.lists[n-2];if(p){p.ids=p.ids.includes(s.id)?p.ids.filter(id=>id!==s.id):[...p.ids,s.id];persist();render()}}
+function songMenu(s){
+ const actions=[{label:'Upload custom cover',fn:()=>customArt(s)},{label:'Edit metadata',fn:()=>editSong(s)},{label:'Choose album cover',fn:()=>openArtworkPicker(s)},{label:'Restore original embedded cover',fn:()=>restoreEmbeddedCover(s)},{label:'Undo last cover change',fn:()=>undoArtwork(s)},{label:s.coverLocked?'Unlock automatic cover repair':'Lock current cover',fn:()=>toggleCoverLock(s)}];
+ for(const p of collections.lists)actions.push({label:(p.ids.includes(s.id)?'Remove from':'Add to')+' '+p.name,fn:()=>{p.ids=p.ids.includes(s.id)?p.ids.filter(id=>id!==s.id):[...p.ids,s.id];persist();render()}});
+ actions.push({label:'Create playlist with song',fn:()=>{const name=prompt('Playlist name');if(name?.trim()){collections.lists.push({id:'p-'+Date.now()+'-'+Math.random(),name:name.trim(),ids:[s.id]});persist();render()}}});
+ const answer=prompt(actions.map((x,i)=>i+'. '+x.label).join('\n'),'1');
+ if(answer===null||!/^\d+$/.test(answer.trim()))return;actions[Number(answer)]?.fn()
+}
 if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
 
 // Migration of user-exported library data, separate from the audio import.
@@ -133,7 +230,7 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    title.textContent=m.track.title||('Video ID: '+m.track.id);
    sub.textContent=[m.track.artist||'Artist not included',m.track.album].filter(Boolean).join(' · ');
    info.append(title,sub);
-   if(draft?.spotifyDirect){const ref=spotifyAttribution(m.track.id);if(ref)info.append(ref)}
+   if(m.track.source==='Spotify'){const ref=spotifyAttribution(m.track.id);if(ref)info.append(ref)}
    if(m.song){const target=document.createElement('small');target.textContent='Local: '+m.song.name+(m.song.artist?' — '+m.song.artist:'');info.append(target)}
    else if(m.suggestions?.length){const target=document.createElement('small');target.textContent='Possible local file: '+m.suggestions[0].name+(m.suggestions[0].artist?' — '+m.suggestions[0].artist:'');info.append(target)}
    tag.className='matchStatus'+(m.song?' matched':'');tag.textContent=m.song?(m.manual?'Manual match':'Auto matched'):m.reason;
@@ -301,11 +398,13 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
     // Keep the first entry when multiple source versions point to the same local audio.
     if(replacements.has(m.song.id))continue;
     const updated=li.updates(m.song,m.track,replace||m.manualReplace,cleanSong);
-    replacements.set(m.song.id,draft.spotifyDirect?li.recordSpotifyTransfer(m.song,updated,m.track):updated);
+    replacements.set(m.song.id,m.track.source==='Spotify'?li.recordSpotifyTransfer(m.song,updated,m.track):updated);
    }
    const byId=new Map(songs.map(s=>[s.id,s]));
-   const changes=[...replacements.values()].filter(n=>{const old=byId.get(n.id);return old&&(n.name!==old.name||n.artist!==old.artist||n.album!==old.album)});
-   metaCount=changes.length;
+   const changedMetadata=n=>{const old=byId.get(n.id);return old&&(n.name!==old.name||n.artist!==old.artist||n.album!==old.album)};
+   const newLinks=[...replacements.values()].filter(n=>n.spotifyTransfer?.id&&byId.get(n.id)?.spotifyTransfer?.id!==n.spotifyTransfer.id).length;
+   const changes=[...replacements.values()].filter(n=>changedMetadata(n)||n.spotifyTransfer?.id!==byId.get(n.id)?.spotifyTransfer?.id);
+   metaCount=changes.filter(changedMetadata).length;
    if(changes.length)await store(o=>{for(const n of changes)o.put(n)});
    metaSaved=true;
    const next={...collections,likes:[...collections.likes],lists:collections.lists.map(p=>({...p,ids:[...p.ids]}))};
@@ -314,7 +413,9 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    const priorLikes=new Set(next.likes);
    next.likes=[...new Set([...next.likes,...likeIds])];
    const addedLikes=next.likes.filter(id=>!priorLikes.has(id));const newLikes=addedLikes.length;
-   if(draft.spotifyDirect&&addedLikes.length)next.spotifyLikes=[...new Set([...(next.spotifyLikes||[]),...addedLikes])];
+   const sourceIds=new Set(matched.filter(m=>m.track.source==='Spotify'&&m.track.id).map(m=>m.song.id));
+   const spotifyLikes=addedLikes.filter(id=>sourceIds.has(id));
+   if(spotifyLikes.length)next.spotifyLikes=[...new Set([...(next.spotifyLikes||[]),...spotifyLikes])];
    let playlists=0;
    if($('importPlaylists').checked)for(const g of draft.groups.filter(g=>g.kind==='playlist')){
     const ids=[...new Set(g.keys.map(k=>idsByKey.get(k)).filter(Boolean))];if(!ids.length)continue;
@@ -327,7 +428,7 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    if(changedCollections){localStorage.setItem('pm-collections',JSON.stringify(next));collections=next}
    const remembered=remember();
    await refresh();now(songs.find(s=>s.id===current));syncHeart();update();
-   const done=metaCount+' song metadata record(s) updated · '+newLikes+' new likes · '+playlists+' playlist(s) processed.';
+   const done=metaCount+' song metadata record(s) updated · '+newLinks+' Spotify link(s) added · '+newLikes+' new likes · '+playlists+' playlist(s) processed.';
    status('Library import complete. '+done);
    message(done+(remembered?' Preview saved on this device.':' Preview could not be saved; export the unmatched CSV before closing the app.'));
   }catch(e){
@@ -345,7 +446,7 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
  };
  $('removeSpotifyData').onclick=async()=>{
   if(working||busy||!db)return;
-  if(!confirm('Remove the direct Spotify preview, metadata transferred to local songs, and favorites added by direct Spotify import? Original audio, pre-existing likes, and later manual metadata edits will stay.'))return;
+  if(!confirm('Remove the saved Spotify preview, tracked metadata and source links transferred to local songs, and favorites added by tracked Spotify imports? Original audio, pre-existing likes, and later manual metadata edits will stay.'))return;
   busy=true;lock(true);message('Removing direct Spotify import data…');
   try{
    const changes=songs.filter(s=>s.spotifyTransfer).map(li.removeSpotifyTransfer);
@@ -353,10 +454,10 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    const directLikes=new Set(Array.isArray(collections.spotifyLikes)?collections.spotifyLikes:[]);
    const next={...collections,likes:collections.likes.filter(id=>!directLikes.has(id))};delete next.spotifyLikes;
    localStorage.setItem('pm-collections',JSON.stringify(next));collections=next;
-   try{const saved=JSON.parse(localStorage.getItem(dataKey)||'null');if(saved?.draft?.spotifyDirect)localStorage.removeItem(dataKey)}catch{}
-   if(draft?.spotifyDirect){draft=null;page=0;notices=[];closeManual()}
+   try{const saved=JSON.parse(localStorage.getItem(dataKey)||'null');if(saved?.source==='Spotify')localStorage.removeItem(dataKey)}catch{}
+   if(source.value==='Spotify'&&draft){draft=null;page=0;notices=[];closeManual()}
    await refresh();now(songs.find(s=>s.id===current));update();
-   message('Direct Spotify import data removed. You can revoke authorization from your Spotify account permissions.');
+   message('Tracked Spotify import data removed. You can revoke authorization from your Spotify account permissions.');
   }catch(e){await refresh().catch(()=>{});message('Could not finish removing Spotify data: '+err(e))}
   finally{busy=false;lock(false)}
  };
