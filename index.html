@@ -10,12 +10,49 @@
 <title>PlaylistManager</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#121212;color:#fff;font:16px system-ui;padding:calc(24px + env(safe-area-inset-top)) 18px calc(155px + env(safe-area-inset-bottom))}button,input{font:inherit}button{border:0;color:white;background:#292929;border-radius:24px;padding:12px;cursor:pointer}button:disabled{opacity:.5}button.active,#import{background:#1ed760;color:#111}h1{font-size:32px;margin:8px 0 20px}.version,#status,small{color:#aaa;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}#search{width:100%;padding:14px;border:0;border-radius:10px;background:#292929;color:white;margin-top:8px}#list{display:grid;gap:8px;margin-top:20px}.song{display:flex;align-items:center;gap:4px}.song>button:not(.track){background:transparent;color:#aaa;padding:10px}.track{flex:1;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border-radius:8px;min-width:0;padding:6px}.track>span:last-child{min-width:0;overflow-wrap:anywhere}.track small{display:block;margin-top:4px}.cover{position:relative;display:grid;place-items:center;width:56px;height:56px;flex:0 0 56px;background:#303030;border-radius:5px;overflow:hidden;color:#aaa}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}footer{position:fixed;z-index:3;bottom:0;left:0;right:0;background:#121212;padding:0 8px env(safe-area-inset-bottom)}#mini{display:flex;align-items:center;gap:10px;background:#303030;border-radius:10px;padding:8px}#mini .cover{width:44px;height:44px;flex-basis:44px}#openPlayer{flex:1;min-width:0;text-align:left;background:transparent;padding:4px;overflow-wrap:anywhere}#miniArtist,#nowArtist{display:block;color:#bbb;font-size:13px}nav{display:flex;justify-content:space-around;padding:8px 0}nav button{background:transparent;color:#aaa;font-size:13px;flex:1}nav button.selected{color:white}nav span{display:block;font-size:23px;margin-bottom:3px}#progress{height:2px;background:#555;margin:0 10px}#progressFill{height:100%;width:0;background:white}#player{position:fixed;inset:0;z-index:5;background:linear-gradient(#343d36,#121212 80%);overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:18px}#player[hidden]{display:none}.playerHeader{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:480px}.playerHeader button{background:transparent;font-size:25px}#nowCover{width:min(100%,380px,45vh);height:auto;aspect-ratio:1;flex:none;box-shadow:0 12px 30px #0005;font-size:64px}#details,#timeline,#controls{width:100%;max-width:480px}#now{font-size:25px;overflow-wrap:anywhere}#nowArtist{font-size:16px;margin-top:5px}#seek{width:100%;accent-color:#1ed760}#time{color:#bbb;font-size:13px}#controls{display:flex;justify-content:space-between;align-items:center;gap:4px}#controls button{background:transparent;font-size:20px}#controls button.active{color:#1ed760}#controls #play{background:white;color:black;width:64px;height:64px;font-size:28px}#miniPlay,#miniNext{background:transparent;font-size:20px;padding:8px}button:focus-visible{outline:2px solid #1ed760}body.playerOpen{overflow:hidden}
-#collections{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#collections button{display:flex;align-items:center;gap:6px;font-size:13px}.playlistCover{width:25px;height:25px;flex-basis:25px}.song button.liked,#nowLike.liked{color:#1ed760}#nowLike{float:right;font-size:24px;background:transparent} .song>button:not(.track){padding:7px}</style>
+#collections{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#collections button{display:flex;align-items:center;gap:6px;font-size:13px}.playlistCover{width:25px;height:25px;flex-basis:25px}.song button.liked,#nowLike.liked{color:#1ed760}#nowLike{float:right;font-size:24px;background:transparent} .song>button:not(.track){padding:7px} 
+#importDialog{color:#f6f6f6;background:#1b1b1b;border:1px solid #424242;border-radius:18px;padding:22px;width:min(680px,calc(100% - 24px));max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+#importDialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
+#importDialog h2{margin:0;font-size:24px;letter-spacing:-.5px}
+.importHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#importDialog p{font-size:14px;line-height:1.55;color:#b8b8b8;margin:10px 0 16px}
+#importDialog label{display:block;font-size:14px;font-weight:600;margin:12px 0 7px}
+#importDialog select{font:inherit;width:100%;color:#fff;background:#292929;border:1px solid #444;border-radius:9px;padding:11px;min-width:0}
+#importDialog input[type=file]{display:block;width:100%;background:#292929;border:1px dashed #555;border-radius:10px;padding:10px;color:#ddd;font-size:14px;margin:8px 0}
+#importDialog input::file-selector-button{background:#3e3e3e;color:white;border:0;border-radius:8px;padding:8px;cursor:pointer;margin-right:7px}
+#importDialog a{color:#c2e9d0}
+#importDialog .help{font-size:13px;margin:8px 0 12px}
+#importSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0}
+#importSummary div{background:#262626;padding:12px 8px;border-radius:10px;text-align:center;min-width:0}
+#importSummary strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#importSummary small{display:block;font-size:11px;margin-top:4px}
+#importSummary div:nth-child(2) strong{color:#7bdfa3}
+#importSummary div:nth-child(3) strong{color:#f3c487}
+#importRows{max-height:220px;overflow:auto;border:1px solid #383838;border-radius:10px}
+.importRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #333}
+.importRow:last-child{border-bottom:0}
+.importRow span:first-child{min-width:0;overflow-wrap:anywhere}
+.importRow strong{font-size:14px;display:block}
+.importRow small{display:block;line-height:1.35}
+.importRow .matchStatus{font-size:11px;text-align:right;color:#efc785;flex:0 0 84px}
+.importRow .matchStatus.matched{color:#8ee3b0}
+.importOptions{margin:12px 0 16px;border-top:1px solid #383838;padding-top:5px}
+#importDialog .check{display:flex;align-items:flex-start;gap:9px;font-size:13px;font-weight:400;line-height:1.4}
+#importDialog .check input{margin:3px 0;accent-color:#1ed760}
+#importDialog .actions{align-items:center}
+#importApply{background:#1ed760;color:#101810;font-weight:700}
+#importMessage{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;color:#f1c785;margin:10px 0}
+#importPage{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px}
+#importPage button{padding:7px 11px;font-size:13px}
+#importDialog [hidden]{display:none!important}
+#importHelp{overflow-wrap:anywhere}
+@media(max-width:440px){#importDialog{padding:15px}#importSummary strong{font-size:19px}#importSummary small{font-size:10px}#importDialog h2{font-size:21px}}
+</style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.4.4</div>
+<div class="version">PlaylistManager · v0.4.5</div>
 <h1 id="heading">Your Library</h1>
-<div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button></div>
+<div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
 <p id="status" role="status">Loading library…</p>
 <input id="search" placeholder="Search songs, artists or albums" aria-label="Search library">
@@ -32,8 +69,35 @@
 <div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
+<dialog id="importDialog" aria-labelledby="importHeading">
+<div class="importHead"><h2 id="importHeading">Import music library</h2><button id="closeImport" aria-label="Close import">×</button></div>
+<p>Bring songs and playlists from another service. Match them to audio you already own; no streaming audio is downloaded.</p>
+<label for="importSource">Music service</label>
+<select id="importSource"><option>Spotify</option><option>Apple Music</option><option>YouTube Music</option></select>
+<p id="importHelp" class="help"></p>
+<label for="importData">Choose exported music data</label>
+<input id="importData" type="file" accept=".json,.xml,.csv,.tsv,.txt" multiple>
+<p class="help">Files are read on this device. Only song and playlist details are used, not your account details.</p>
+<div id="importMessage" role="status" aria-live="polite"></div>
+<section id="importPreview" hidden>
+<div id="importSummary"><div><strong id="importTotal">0</strong><small>Imported tracks</small></div><div><strong id="importMatched">0</strong><small>Matched</small></div><div><strong id="importUnmatched">0</strong><small>Needs review/audio</small></div></div>
+<label for="importFilter">Preview songs</label>
+<select id="importFilter"><option value="all">All entries</option><option value="missing">Unmatched only</option><option value="matched">Matched only</option></select>
+<div id="importRows" role="list" aria-label="Song matches"></div>
+<div id="importPage"><button id="importPrev">Previous</button><small id="importPageNum"></small><button id="importNext">Next</button></div>
+<div class="importOptions">
+<label for="importFavorites">Favorites</label>
+<select id="importFavorites"><option value="marked">Import songs marked as liked</option><option value="all">Like all matched songs</option><option value="none">Do not change likes</option></select>
+<label class="check"><input id="importReplace" type="checkbox"> Replace existing titles, artists and albums (otherwise only fill missing details).</label>
+<label class="check"><input id="importPlaylists" type="checkbox" checked> Restore named playlists using matching songs.</label>
+<p class="help">Existing audio, artwork, likes and playlists are preserved. Use Refresh missing covers separately to look up artwork.</p>
+</div>
+<div class="actions"><button id="importApply">Apply matched songs</button><button id="importDownload">Export unmatched CSV</button><button id="importRemember">Save preview</button><button id="importForget">Clear preview</button></div>
+</section>
+</dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="app.js?v=044"></script>
+<script src="library-import.js?v=045"></script>
+<script src="app.js?v=045"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');
