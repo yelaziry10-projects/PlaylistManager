@@ -364,6 +364,7 @@ function spotifyDestination(song) {
  if (!song) return null;
 
  const id = song.spotifyTransfer?.id;
+ alert(song.name + ": " + id);
         console.log(song.name, id);
     }
  if (/^[A-Za-z0-9]{22}$/.test(id || ''))
