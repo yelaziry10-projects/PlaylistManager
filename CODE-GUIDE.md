@@ -1,4 +1,4 @@
-# Playlist Manager v0.5.1 — learn the code
+# Playlist Manager v0.5.2 — learn the code
 
 This is a source-code walkthrough for Yousuf. The release ZIP contains the actual JavaScript, HTML/CSS, assets, and the service worker that you deploy. It is not a compiled executable. You can open those files and change them in VS Code.
 
@@ -223,7 +223,19 @@ Next, change a CSS property in index.html, such as the dialog's border radius. T
 
 For a real release, also bump the visible version number, the script query suffixes, and CACHE in sw.js consistently, then deploy. Do not change or clear the IndexedDB database just to install an update.
 
-## 10. What was tested and what was not
+## 10. New in v0.5.2: Automatic Apple Music matching
+
+Your own four functions are now in app.js, near the existing lookup() function:
+- findAppleMatches(results, song) loops through Apple catalog results and checks the title, artist, and album (if known).
+- findAppleTrackId(results, song) accepts only a unique catalog ID.
+- resolveAppleTrack(song) uses await lookup(cleaned) to obtain catalog candidates.
+- autoLinkApple(song) copies the latest local song record and saves its Apple Music catalog ID.
+
+The Apple Music-specific click handler inside paintServiceChoices() uses preventDefault() to stop the web-search link, confirms the lookup, then awaits the matching function. If it succeeds, refresh() re-reads the database and the dialog is repainted with the direct link. A second tap opens Apple Music. Existing imported and manually saved links are not replaced. If no unique candidate is available, the button reports that instead of guessing.
+
+The v0.5.1 web-search design in earlier sections still applies to unlinked YouTube Music. Apple Music now uses automatic lookup on click.
+
+## 11. What was tested and what was not
 
 - All prior parser, Spotify authorization, matching and artwork regression tests passed.
 - New tests verified web-search URLs (including spaces and punctuation), exact imported links, validated share links, the manual override's priority, and removal of an override.

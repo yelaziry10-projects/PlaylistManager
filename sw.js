@@ -1,5 +1,5 @@
 const CACHE='playlistmanager-v052';
-const FILES=['./','./index.html','./app.js?v=052','./library-import.js?v=051','./spotify-connect.js?v=051','./artwork-tools.js?v=051','./spotify-privacy.html','./spotify-logo-white.png','./manifest.json','./icon-192.png','./icon-512.png'];
+const FILES=['./','./index.html','./app.js?v=052','./library-import.js?v=052','./spotify-connect.js?v=052','./artwork-tools.js?v=052','./spotify-privacy.html','./spotify-logo-white.png','./manifest.json','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('playlistmanager')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
