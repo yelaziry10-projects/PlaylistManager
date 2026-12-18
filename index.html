@@ -132,7 +132,7 @@
 </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.5.3</div>
+<div class="version">PlaylistManager · v0.5.4</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -161,13 +161,10 @@
 <div id="youtubeResultList"></div>
 </section>
 <details id="youtubeBeta">
-<summary>YouTube Music · personal beta</summary>
-<p>Use a browser-restricted YouTube Data API v3 key for this session only. It is kept in page memory, not committed to GitHub or saved in the browser database. Searches send song title and artist to Google. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Get a restricted key</a>.</p>
-<p>Uses YouTube API Services. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a>. Search results are temporary. A YouTube video may not be available in YouTube Music.</p>
-<label for="youtubeKey">Personal API key</label>
-<input id="youtubeKey" type="password" autocomplete="off" placeholder="AIza…" autocapitalize="off" spellcheck="false">
-<div class="actions"><button type="button" id="youtubeUseKey">Use key</button><button type="button" id="youtubeClearKey">Clear key and matches</button><button type="button" id="youtubeForgetMatch">Remove this match</button></div>
-<p id="youtubeKeyStatus" role="status"></p>
+<summary>YouTube Music lookup</summary>
+<p>When you request a search, the song title and artist are sent through Playlist Manager’s server to YouTube. Matches are temporary; some videos may not be available in YouTube Music.</p>
+<p><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a> · <a href="./spotify-privacy.html" target="_blank" rel="noopener noreferrer">App privacy</a></p>
+<div class="actions"><button type="button" id="youtubeClearMatches">Clear temporary matches</button><button type="button" id="youtubeForgetMatch">Remove this match</button></div>
 </details>
 <details id="serviceLinkEditor">
 <summary>Save a direct track link</summary>
@@ -238,11 +235,12 @@
 <div id="artResults"></div>
 </dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=053"></script>
-<script src="spotify-connect.js?v=053"></script>
-<script src="artwork-tools.js?v=053"></script>
-<script src="youtube-search.js?v=053"></script>
-<script src="app.js?v=053"></script>
+<script src="library-import.js?v=054"></script>
+<script src="spotify-connect.js?v=054"></script>
+<script src="artwork-tools.js?v=054"></script>
+<script src="youtube-config.js?v=054"></script>
+<script src="youtube-search.js?v=054"></script>
+<script src="app.js?v=054"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');

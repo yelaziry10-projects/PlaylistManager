@@ -1,4 +1,4 @@
-# Playlist Manager v0.5.3 — learn the code
+# Playlist Manager v0.5.4 — learn the code
 
 This is a source-code walkthrough for Yousuf. The release ZIP contains the actual JavaScript, HTML/CSS, assets, and the service worker that you deploy. It is not a compiled executable. You can open those files and change them in VS Code.
 
@@ -247,29 +247,44 @@ The v0.5.1 web-search design in earlier sections still applies to unlinked YouTu
 The ZIP contains all the deployable source files from this version. Keep a backup or use Git commits before experimenting with them.
 
 
-## 12. New in v0.5.3: YouTube Music personal beta
+## 12. New in v0.5.4: public YouTube lookup
 
-Start by reading youtube-search.js. It is a small self-contained module. The
-private variables apiKey and matches are held in a closure, rather than stored
-permanently in the database. setKey() validates the shape of a Google key;
-search() makes one official API request using fetch(), with the key in an HTTP
-header. The URL contains the music-category filter and title/artist query, not
-the key. candidates() transforms the JSON response into an array of objects with
-id, title and channel. uniqueTopicMatch() uses filter() and returns a candidate
-only if exactly one title and artist Topic-channel name match. Channel titles are
-not verified artist identities; check the actual release.
+Architecture:
+```
+Browser (existing static site) -> POST {title, artist} -> Node server
+    -> YouTube Data API v3 (key in server header) -> video candidates
+    -> browser match / review -> direct music.youtube.com track link
+```
 
-In app.js, findYoutubeTrack() is the async click handler. It obtains consent,
-sets busy to true, awaits search(), and either calls rememberMatch() and refreshes
-the chooser or displays results for selection. The try/catch/finally structure
-is similar to your own Apple Music handler. paintServiceChoices() reads any
-temporary match by local song ID and builds https://music.youtube.com/watch?v=...
-for a direct user click. Imported and manually pasted track links win over
-temporary results. No API key, search response or API-derived ID is kept in
-IndexedDB/localStorage. The memory-only test mode avoids permanent catalog data
-and requires re-entering the key after a reload.
+youtube-config.js holds only the backend's public HTTPS origin, not a key.
+youtube-search.js calls the backend using fetch() and JSON.stringify().
+The backend in youtube-server/server.js accepts only POST requests from the
+configured browser origin, checks the shape and size of the input, limits how
+many lookups it makes, and asks Google's official search API. process.env
+provides the API key to Node at runtime; this is not the same as a JavaScript
+variable in your browser. The key never becomes part of an HTTP response.
+The server accepts no arbitrary URLs or upstream API methods.
 
-As with Apple Music, an unresolved match never silently links to a different song.
-Try changing the test matcher to recognize capitalization or to reject a different
-channel and explain why the artist check matters. The API uses video IDs, not
-Spotify or Apple IDs, and it does not provide a dedicated music-catalog lookup.
+Think of the JSON body as a small struct in C++ containing two strings.
+`JSON.stringify` serializes that object. `JSON.parse` reconstructs it.
+An HTTP status tells the caller whether the operation succeeded (200),
+the input was invalid (400), or the service is rate limited (429).
+
+In app.js, findYoutubeTrack() obtains consent, sets busy, awaits search(),
+then calls uniqueTopicMatch(). If the title and artist Topic channel uniquely
+match, the ID goes into the temporary Map; otherwise the user reviews results.
+Manually saved/imported links take priority. The app does not write API search
+IDs into the song database. They expire after 12 hours or on page reload.
+The official API searches music-category videos, not the independent YouTube
+Music catalog, so a candidate is not proof of the exact recording.
+
+The server's rate counters are process-local; 80 upstream calls in a rolling
+24 hours, 10 per minute and 3 simultaneous calls. They reset on restart.
+Origin rules stop arbitrary websites in conventional browsers, but are not
+authentication. Anyone able to call this public API directly might consume its
+quota. Google enforces the project's real quota across all instances.
+For a larger app, choose durable quotas, abuse controls and an API quota review.
+
+Exercise: find where the backend obtains the secret. Which three fields
+does the server return for each video? Why is it safer to restrict the request
+to one predetermined Google endpoint rather than accept a URL from the client?

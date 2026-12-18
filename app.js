@@ -10,7 +10,7 @@ req.onerror=()=>{status(err(req.error));resolveLibraryReady(false)};
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade();resolveLibraryReady(true)}catch(e){status(err(e));resolveLibraryReady(false)}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.3`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.4`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
@@ -103,14 +103,10 @@ async function saveManualServiceLink(remove=false){
  }
 }
 
-// YouTube personal beta: no API key or API-sourced catalog data is written
-// to IndexedDB, localStorage, the repo, or our server.
+// Public YouTube lookup: the server holds the key. API matches stay in page memory.
 const ytSearch = window.YouTubeSearch;
 function updateYoutubeSetup(song) {
  if (!ytSearch) return;
- $('youtubeKeyStatus').textContent = ytSearch.hasKey()
-  ? 'Key active for this session.' : 'No API key active. Add a restricted key to search.';
- $('youtubeClearKey').disabled = !ytSearch.hasKey();
  $('youtubeForgetMatch').disabled = !ytSearch.getMatch(song?.id);
 }
 function clearYoutubeResults() {
@@ -151,15 +147,10 @@ function showYoutubeResults(song, results) {
 }
 async function findYoutubeTrack(song, description) {
  if (!ytSearch || busy) return;
- if (!ytSearch.hasKey()) {
-  $('youtubeBeta').open = true;
-  $('youtubeKeyStatus').textContent = 'Add your restricted API key, then tap YouTube Music again.';
-  return;
- }
- if (!confirm('Search YouTube using this song title and artist?')) return;
+ if (!confirm('Search YouTube? Your song title and artist will be sent through Playlist Manager’s search server to Google.')) return;
  busy = true;
  clearYoutubeResults();
- description.textContent = 'Finding track...';
+ description.textContent = 'Finding track... (server may need to wake up)';
  try {
   const cleaned = cleanSong(song);
   const results = await ytSearch.search(cleaned);
@@ -179,20 +170,9 @@ async function findYoutubeTrack(song, description) {
  } finally { busy = false; }
 }
 if (ytSearch) {
- $('youtubeUseKey').onclick = () => {
+ $('youtubeClearMatches').onclick = () => {
   if (busy) return;
-  try {
-   ytSearch.setKey($('youtubeKey').value);
-   $('youtubeKey').value = '';
-   clearYoutubeResults();
-   paintServiceChoices(serviceEditorSong());
-   updateYoutubeSetup(serviceEditorSong());
-   $('youtubeKeyStatus').textContent = 'Key active. Tap YouTube Music to search.';
-  } catch (error) { $('youtubeKeyStatus').textContent = error.message; }
- };
- $('youtubeClearKey').onclick = () => {
-  if (busy) return;
-  ytSearch.clearKey();$('youtubeKey').value = '';clearYoutubeResults();
+  ytSearch.clearMatches();clearYoutubeResults();
   paintServiceChoices(serviceEditorSong());updateYoutubeSetup(serviceEditorSong());
  };
  $('youtubeForgetMatch').onclick = () => {
@@ -265,7 +245,7 @@ function paintServiceChoices(song){
       };
   }
   if (ytSearch && destination.service === 'YouTube Music' && !destination.linked) {
-   description.textContent = ytSearch.hasKey() ? 'Find track automatically' : 'Set up personal API key';
+   description.textContent = 'Find track automatically';
    link.setAttribute('aria-label', 'Find YouTube Music track automatically');
    link.onclick = event => {
     event.preventDefault();

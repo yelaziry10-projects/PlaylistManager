@@ -1,6 +1,5 @@
-// Personal YouTube search beta.
-// Uses the official YouTube Data API, not a private YouTube Music endpoint.
-// Keep the user's restricted API key and API results in this page's memory.
+// Public YouTube lookup. The server holds the key and queries the official API.
+// API matches remain in page memory; they are never written to the music database.
 (function(root) {
     'use strict';
     const validId = id => /^[A-Za-z0-9_-]{11}$/.test(id || '');
@@ -8,25 +7,21 @@
         .normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
     const nativeFetch = typeof root.fetch === 'function' ? root.fetch.bind(root) : null;
-    let apiKey = '';
     let generation = 0;
     const matches = new Map();
     const ttl = 12 * 60 * 60 * 1000;
 
-    function setKey(value) {
-        const key = String(value || '').trim();
-        if (!/^AIza[A-Za-z0-9_-]{20,100}$/.test(key)) {
-            throw Error('Enter a Google Cloud API key (starting with AIza).');
-        }
-        apiKey = key;
+    function clearMatches() {
         generation++;
         matches.clear();
     }
-    function hasKey() { return !!apiKey; }
-    function clearKey() {
-        apiKey = '';
-        generation++;
-        matches.clear();
+    function endpoint() {
+        const origin = root.PlaylistManagerYouTubeOrigin;
+        if (!origin) throw Error('YouTube lookup is not configured yet. Save a direct share link instead.');
+        const url = new URL(origin);
+        if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password)
+            throw Error('YouTube lookup has an invalid server configuration.');
+        return url.origin + '/api/youtube/search';
     }
     function forgetMatch(songId) { matches.delete(songId); }
     function getMatch(songId) {
@@ -39,7 +34,7 @@
         return match.id;
     }
     function rememberMatch(songId, id) {
-        if (!hasKey() || !validId(id) || songId == null) return false;
+        if (!validId(id) || songId == null) return false;
         matches.set(songId, {id, expires: Date.now() + ttl});
         return true;
     }
@@ -87,53 +82,43 @@
     }
 
     async function search(song, fetcher = nativeFetch) {
-        if (!apiKey) throw Error('Set up your restricted YouTube API key first.');
-        const searchKey = apiKey;
+        const url = endpoint();
         const start = generation;
-        const artist = String(song.artist || '').trim();
-        const query = [String(song.name || '').trim(), /^unknown(?: artist)?$/i.test(artist) ? '' : artist]
-            .filter(Boolean).join(' ');
-        if (!query) throw Error('Enter a song title first.');
-        const url = new URL('https://www.googleapis.com/youtube/v3/search');
-        url.search = new URLSearchParams({
-            part: 'snippet', type: 'video', videoCategoryId: '10',
-            q: query, maxResults: '25',
-            fields: 'items(id(videoId),snippet(title,channelTitle))'
-        }).toString();
-
+        const title = String(song.name || '').trim().slice(0,300);
+        const artist = String(song.artist || '').trim().slice(0,300);
+        if (!title) throw Error('Enter a song title first.');
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
+        // A free Render web service might need time to wake up.
+        const timeout = setTimeout(() => controller.abort(), 90000);
         try {
-            const response = await fetcher(url.href, {
-                method: 'GET',
-                headers: {'x-goog-api-key': searchKey},
-                credentials: 'omit',
-                cache: 'no-store',
-                referrerPolicy: 'strict-origin-when-cross-origin',
-                signal: controller.signal
+            const response = await fetcher(url, {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({title,artist}),
+                credentials:'omit',
+                cache:'no-store',
+                redirect:'error',
+                signal:controller.signal
             });
-            const data = await response.json().catch(() => ({}));
-            // A cleared/replaced key cancels the usefulness of a pending result.
-            if (generation !== start) throw Error('YouTube setup changed. Search again.');
+            const data = await response.json().catch(()=>({}));
+            if (generation !== start) throw Error('YouTube matches were cleared. Search again.');
             if (!response.ok) {
-                const reason = data?.error?.errors?.[0]?.reason;
-                if (response.status === 429 || ['quotaExceeded','dailyLimitExceeded','rateLimitExceeded'].includes(reason))
-                    throw Error('YouTube API daily quota or rate limit reached. Try again later.');
-                if (response.status === 400 || response.status === 403)
-                    throw Error('YouTube API key rejected. Check API enablement and website restrictions in Google Cloud.');
-                throw Error('YouTube search is unavailable. Try again.');
+                if (response.status === 429) throw Error('YouTube search limit reached. Try later or save a direct link.');
+                if (response.status === 503) throw Error('YouTube lookup is not ready. Try later or save a direct link.');
+                throw Error('YouTube lookup unavailable. Try again or save a direct link.');
             }
+            if (!Array.isArray(data.items)) throw Error('YouTube lookup returned an invalid response.');
             return candidates(data.items);
         } catch (error) {
             if (error?.name === 'AbortError') throw Error('YouTube search timed out. Try again.');
-            if (error instanceof TypeError) throw Error('Network error. Check your connection and key restrictions.');
+            if (error instanceof TypeError) throw Error('Could not reach the YouTube search service.');
             throw error;
         } finally {
             clearTimeout(timeout);
         }
     }
 
-    root.YouTubeSearch = {setKey, hasKey, clearKey, rememberMatch, getMatch, forgetMatch,
+    root.YouTubeSearch = {clearMatches, rememberMatch, getMatch, forgetMatch,
         musicUrl, candidates, uniqueTopicMatch, search};
     if (typeof module !== 'undefined' && module.exports) module.exports = root.YouTubeSearch;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
