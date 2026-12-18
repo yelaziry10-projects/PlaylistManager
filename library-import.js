@@ -268,8 +268,21 @@ function removeSpotifyTransfer(song){
  delete next.spotifyTransfer;
  return next;
 }
+// An exact imported track link and a catalog search are deliberately distinct.
+function spotifyDestination(song){
+ if(!song)return null;
+ const id=song.spotifyTransfer?.id;
+ if(/^[A-Za-z0-9]{22}$/.test(id||''))return {url:'https://open.spotify.com/track/'+id,linked:true};
+ const title=String(song.name||'').trim();
+ const artist=String(song.artist||'').trim();
+ const query=[title, /^unknown(?: artist)?$/i.test(artist)?'':artist].filter(Boolean).join(' ');
+ if(!query)return {url:'https://open.spotify.com/search',linked:false};
+ // Replace malformed UTF-16 surrogate sequences before URL encoding.
+ const encoded=encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(query)));
+ return {url:'https://open.spotify.com/search/'+encoded,linked:false};
+}
 function csvValue(x){let s=String(x??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function missingCSV(matches){return '\uFEFF'+[['Title','Artist','Album','Source','Track ID','Status'],...matches.filter(m=>!m.song).map(({track:t,reason})=>[t.title,t.artist,t.album,t.source,t.id,reason])].map(r=>r.map(csvValue).join(',')).join('\r\n')}
-root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer};
+root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer,spotifyDestination};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.LibraryImport;
 })(typeof globalThis!=='undefined'?globalThis:window);
