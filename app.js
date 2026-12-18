@@ -10,7 +10,7 @@ req.onerror=()=>{status(err(req.error));resolveLibraryReady(false)};
 req.onsuccess=async()=>{db=req.result;try{await refresh();await upgrade();resolveLibraryReady(true)}catch(e){status(err(e));resolveLibraryReady(false)}};
 function store(action){return new Promise((resolve,reject)=>{const t=db.transaction('songs','readwrite');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Write failed'));action(t.objectStore('songs'))})}
 const save=s=>store(o=>o.put(s));
-function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.4.9`);resolve()}})}
+function refresh(){return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onerror=()=>reject(r.error);r.onsuccess=()=>{songs=r.result;render();status(`${songs.length} songs on this device · v0.5.0`);resolve()}})}
 function audioBlob(s){if(s.buffer?.byteLength)return new Blob([s.buffer],{type:s.type||'audio/mpeg'});if(s.blob instanceof Blob&&s.blob.size)return s.blob;throw new Error('No audio data in this record')}
 function text(bytes,enc){let encoding=['windows-1252','utf-16le','utf-16be','utf-8'][enc]||'utf-8';if(enc===1&&bytes[0]===254&&bytes[1]===255)encoding='utf-16be';return new TextDecoder(encoding).decode(bytes).replace(/^\uFEFF/,'').replace(/\0.*$/s,'').trim()}
 function syncsafe(b,p){return b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3]}
@@ -63,10 +63,45 @@ function spotifyAttribution(id){
  if(!/^[A-Za-z0-9]{22}$/.test(id||''))return null;
  return spotifyLink(window.LibraryImport.spotifyDestination({spotifyTransfer:{id}}),false);
 }
-function spotifySongAction(song){return song?spotifyLink(window.LibraryImport.spotifyDestination(cleanSong(song))):null}
-function showSpotify(id,song){const el=$(id);if(!el)return;el.replaceChildren();const link=spotifySongAction(song);el.hidden=!link;if(link)el.append(link)}
-function now(s){showSpotify('nowSpotify',s);showSpotify('miniSpotify',s);$('now').textContent=s?.name||'Choose a song';if($('nowArtist'))$('nowArtist').textContent=s?.artist||'';if($('nowCover'))cover($('nowCover'),s);if($('miniCover'))cover($('miniCover'),s)}
-function render(){collectionUI();syncHeart();const list=$('list');list.replaceChildren();const q=$('search').value.toLowerCase();for(const s of scope().filter(s=>[s.name,s.artist,s.album].join(' ').toLowerCase().includes(q))){const row=document.createElement('div');row.className='song';const b=document.createElement('button');b.className='track';const art=document.createElement('span');art.className='cover';cover(art,s);const info=document.createElement('span');const title=document.createElement('strong');title.textContent=s.name;const sub=document.createElement('small');sub.textContent=[s.artist||'Unknown artist',s.album].filter(Boolean).join(' · ');info.append(title,sub);b.append(art,info);b.onclick=()=>{queue=scope().map(x=>x.id);load(s)};const edit=document.createElement('button');edit.textContent='⋯';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>songMenu(s);const del=document.createElement('button');del.textContent='×';del.onclick=async()=>{if(busy||!confirm('Remove this song?'))return;try{await store(o=>o.delete(s.id));collections.likes=collections.likes.filter(id=>id!==s.id);if(Array.isArray(collections.spotifyLikes))collections.spotifyLikes=collections.spotifyLikes.filter(id=>id!==s.id);for(const p of collections.lists)p.ids=p.ids.filter(id=>id!==s.id);persist();if(current===s.id){a.pause();a.removeAttribute('src');a.load();current=null;if(url)URL.revokeObjectURL(url);now(null)}await refresh()}catch(e){status(err(e))}};const heart=document.createElement("button");heart.textContent=collections.likes.includes(s.id)?"♥":"♡";heart.classList.toggle("liked",collections.likes.includes(s.id));heart.setAttribute("aria-label","Toggle liked song");heart.onclick=()=>like(s);row.append(b);const ref=spotifySongAction(s);if(ref)row.append(ref);row.append(heart,edit,del);list.append(row)}}
+// One service chooser for every song, independent of import matching.
+function openServiceMenu(song){
+ if(!song)return;
+ const dialog=$('serviceDialog'),choices=$('serviceChoices'),cleaned=cleanSong(song);
+ $('serviceTitle').textContent=song.name||'Unknown title';
+ $('serviceArtist').textContent=song.artist||'Unknown artist';
+ choices.replaceChildren();
+ for(const destination of window.LibraryImport.serviceDestinations(cleaned)){
+  const link=document.createElement('a');link.className='serviceChoice';link.href=destination.url;
+  link.target='_blank';link.rel='noopener noreferrer';
+  link.setAttribute('aria-label',(destination.linked?'Open linked track on ':'Search for this song on ')+destination.service);
+  const name=document.createElement('strong');name.textContent=destination.service;
+  if(destination.service==='Spotify'){
+   const img=document.createElement('img');img.src='./spotify-logo-white.png';img.alt='Spotify';
+   img.onerror=()=>{name.textContent='Spotify'};
+   name.replaceChildren(img);
+  }
+  const description=document.createElement('small');description.textContent=destination.linked?'Linked track':'Search by title and artist';
+  const content=document.createElement('span');content.append(name,description);
+  const arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
+  link.append(content,arrow);
+  link.onclick=()=>dialog.close();
+  choices.append(link);
+ }
+ if(!dialog.open)dialog.showModal();
+}
+function serviceSongAction(song,compact=false){
+ if(!song)return null;
+ const button=document.createElement('button');button.type='button';button.className='openService';
+ button.textContent=compact?'↗':'Open in ↗';
+ button.setAttribute('aria-label','Open '+(song.name||'song')+' in a music service');
+ button.setAttribute('aria-haspopup','dialog');
+ button.onclick=()=>openServiceMenu(song);
+ return button;
+}
+function showService(id,song){const el=$(id);if(!el)return;el.replaceChildren();const button=serviceSongAction(song,id==='miniService');el.hidden=!button;if(button)el.append(button)}
+$('closeService').onclick=()=>$('serviceDialog').close();
+function now(s){showService('nowService',s);showService('miniService',s);$('now').textContent=s?.name||'Choose a song';if($('nowArtist'))$('nowArtist').textContent=s?.artist||'';if($('nowCover'))cover($('nowCover'),s);if($('miniCover'))cover($('miniCover'),s)}
+function render(){collectionUI();syncHeart();const list=$('list');list.replaceChildren();const q=$('search').value.toLowerCase();for(const s of scope().filter(s=>[s.name,s.artist,s.album].join(' ').toLowerCase().includes(q))){const row=document.createElement('div');row.className='song';const b=document.createElement('button');b.className='track';const art=document.createElement('span');art.className='cover';cover(art,s);const info=document.createElement('span');const title=document.createElement('strong');title.textContent=s.name;const sub=document.createElement('small');sub.textContent=[s.artist||'Unknown artist',s.album].filter(Boolean).join(' · ');info.append(title,sub);b.append(art,info);b.onclick=()=>{queue=scope().map(x=>x.id);load(s)};const edit=document.createElement('button');edit.textContent='⋯';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>songMenu(s);const del=document.createElement('button');del.textContent='×';del.onclick=async()=>{if(busy||!confirm('Remove this song?'))return;try{await store(o=>o.delete(s.id));collections.likes=collections.likes.filter(id=>id!==s.id);if(Array.isArray(collections.spotifyLikes))collections.spotifyLikes=collections.spotifyLikes.filter(id=>id!==s.id);for(const p of collections.lists)p.ids=p.ids.filter(id=>id!==s.id);persist();if(current===s.id){a.pause();a.removeAttribute('src');a.load();current=null;if(url)URL.revokeObjectURL(url);now(null)}await refresh()}catch(e){status(err(e))}};const heart=document.createElement("button");heart.textContent=collections.likes.includes(s.id)?"♥":"♡";heart.classList.toggle("liked",collections.likes.includes(s.id));heart.setAttribute("aria-label","Toggle liked song");heart.onclick=()=>like(s);row.append(b);const ref=serviceSongAction(s);if(ref)row.append(ref);row.append(heart,edit,del);list.append(row)}}
 async function upgrade(){busy=true;$('import').disabled=true;try{for(const s of songs){if(s.metadataVersion)continue;const buffer=s.buffer||await s.blob.arrayBuffer();await save({...s,...tags(buffer),metadataVersion:1})}await refresh()}finally{busy=false;$('import').disabled=false}}
 function hdArtwork(url){return url.replace(/\/\d+x\d+bb(?=\.)/, '/1000x1000bb')}
 async function editSong(s){
@@ -406,12 +441,14 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
     // Keep the first entry when multiple source versions point to the same local audio.
     if(replacements.has(m.song.id))continue;
     const updated=li.updates(m.song,m.track,replace||m.manualReplace,cleanSong);
-    replacements.set(m.song.id,m.track.source==='Spotify'?li.recordSpotifyTransfer(m.song,updated,m.track):updated);
+    replacements.set(m.song.id,li.recordServiceTransfer(m.song,updated,m.track));
    }
    const byId=new Map(songs.map(s=>[s.id,s]));
    const changedMetadata=n=>{const old=byId.get(n.id);return old&&(n.name!==old.name||n.artist!==old.artist||n.album!==old.album)};
    const newLinks=[...replacements.values()].filter(n=>n.spotifyTransfer?.id&&byId.get(n.id)?.spotifyTransfer?.id!==n.spotifyTransfer.id).length;
-   const changes=[...replacements.values()].filter(n=>changedMetadata(n)||n.spotifyTransfer?.id!==byId.get(n.id)?.spotifyTransfer?.id);
+   const otherLinkChanged=n=>n.youtubeMusicId!==byId.get(n.id)?.youtubeMusicId||n.appleMusicId!==byId.get(n.id)?.appleMusicId;
+   const otherLinks=[...replacements.values()].filter(otherLinkChanged).length;
+   const changes=[...replacements.values()].filter(n=>changedMetadata(n)||n.spotifyTransfer?.id!==byId.get(n.id)?.spotifyTransfer?.id||otherLinkChanged(n));
    metaCount=changes.filter(changedMetadata).length;
    if(changes.length)await store(o=>{for(const n of changes)o.put(n)});
    metaSaved=true;
@@ -436,7 +473,7 @@ if($('nowLike'))$('nowLike').onclick=()=>like(songs.find(s=>s.id===current));
    if(changedCollections){localStorage.setItem('pm-collections',JSON.stringify(next));collections=next}
    const remembered=remember();
    await refresh();now(songs.find(s=>s.id===current));syncHeart();update();
-   const done=metaCount+' song metadata record(s) updated · '+newLinks+' Spotify link(s) added · '+newLikes+' new likes · '+playlists+' playlist(s) processed.';
+   const done=metaCount+' song metadata record(s) updated · '+newLinks+' Spotify link(s) added · '+otherLinks+' other service link(s) added · '+newLikes+' new likes · '+playlists+' playlist(s) processed.';
    status('Library import complete. '+done);
    message(done+(remembered?' Preview saved on this device.':' Preview could not be saved; export the unmatched CSV before closing the app.'));
   }catch(e){

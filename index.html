@@ -74,14 +74,24 @@
 #removeSpotifyData{background:transparent;text-align:left;padding:6px 0;border-radius:4px;text-decoration:underline;font-size:12px;color:#bbb}
 .spotifyAttribution{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px 0;color:#ccc;font-size:11px;text-decoration:underline}
 .spotifyAttribution img{width:76px;height:auto;object-fit:contain;flex:none}
-.spotifySongLink{flex-direction:column;align-items:center;gap:2px;text-decoration:none;padding:4px 2px}
-.spotifyLinkMode{font-size:10px;color:#bbb;line-height:1.1}
-.spotifySongLink:focus-visible{outline:2px solid #1ed760;outline-offset:3px;border-radius:3px}
-.song>.spotifyAttribution{flex:none;margin-right:2px}
-#nowSpotify,#miniSpotify{margin:3px 0}
-#miniSpotify .spotifyAttribution img{width:70px}
-@media(max-width:540px){.song>.spotifyAttribution{max-width:75px}.song>.spotifyAttribution img{width:70px}}
-@media(max-width:360px){.song>.spotifyAttribution img,#miniSpotify .spotifyAttribution img{width:61px}.track{gap:6px}.song>button:not(.track){padding:5px}}
+#nowService,#miniService{margin:3px 0}
+.song>button.openService,.openService{flex:none;background:#292929;color:#e6e6e6;padding:8px 9px;font-size:12px;white-space:nowrap;border-radius:8px}
+#miniService .openService{font-size:19px;min-width:36px;padding:8px}
+#nowService{display:inline-block;margin-top:10px}
+#nowService[hidden],#miniService[hidden]{display:none}
+#serviceDialog{color:#f6f6f6;background:#1b1b1b;border:1px solid #424242;border-radius:18px;padding:20px;width:min(420px,calc(100% - 28px));max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+#serviceDialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
+#serviceDialog h2{margin:0;font-size:23px;letter-spacing:-.5px}
+#serviceTitle{display:block;font-size:17px;margin-top:14px;overflow-wrap:anywhere}
+#serviceArtist{display:block;margin-top:4px;overflow-wrap:anywhere}
+#serviceChoices{display:grid;gap:8px;margin-top:18px}
+.serviceChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#2b2b2b;border:1px solid #414141;color:white;border-radius:11px;text-decoration:none;min-height:60px}
+.serviceChoice strong{display:block;font-size:16px}
+.serviceChoice strong img{display:block;width:83px;height:auto}
+.serviceChoice small{display:block;margin-top:3px;color:#b8b8b8;font-size:12px}
+.serviceChoice>span:last-child{color:#aaa;font-size:20px}
+.serviceChoice:focus-visible{outline:2px solid #1ed760;outline-offset:2px}
+@media(max-width:360px){.track{gap:6px}.song>button:not(.track){padding:5px}.song>.openService{font-size:11px;padding:7px 6px}}
 
 #importHelp{overflow-wrap:anywhere}
 @media(max-width:440px){#importDialog{padding:15px}#importSummary strong{font-size:19px}#importSummary small{font-size:10px}#importDialog h2{font-size:21px}}
@@ -104,7 +114,7 @@
 </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.4.9</div>
+<div class="version">PlaylistManager · v0.5.0</div>
 <h1 id="heading">Your Library</h1>
 <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
 <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
@@ -112,17 +122,22 @@
 <input id="search" placeholder="Search songs, artists or albums" aria-label="Search library">
 <div id="collections" aria-label="Playlists"></div><main id="list"></main>
 <footer>
-<div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><span id="miniSpotify" hidden></span><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
+<div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><span id="miniService" hidden></span><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
 <div id="progress"><div id="progressFill"></div></div>
 <nav><button id="libraryNav" class="selected"><span>▤</span>Library</button><button id="searchNav"><span>⌕</span>Search</button><button id="playerNav"><span>♫</span>Now Playing</button></nav>
 </footer>
 <section id="player" hidden aria-label="Now Playing">
 <div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><span>♫</span></div>
 <span id="nowCover" class="cover">♫</span>
-<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowSpotify" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
+<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowService" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
 <div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
+<dialog id="serviceDialog" aria-labelledby="serviceHeading">
+<div class="importHead"><h2 id="serviceHeading">Open in…</h2><button id="closeService" aria-label="Close music service chooser" autofocus>×</button></div>
+<strong id="serviceTitle"></strong><small id="serviceArtist"></small>
+<div id="serviceChoices"></div>
+</dialog>
 <dialog id="importDialog" aria-labelledby="importHeading">
 <div class="importHead"><h2 id="importHeading">Import music library</h2><button id="closeImport" aria-label="Close import">×</button></div>
 <p>Bring songs and playlists from another service. Match them to audio you already own; no streaming audio is downloaded.</p>
@@ -181,10 +196,10 @@
 <div id="artResults"></div>
 </dialog>
 <audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=049"></script>
-<script src="spotify-connect.js?v=049"></script>
-<script src="artwork-tools.js?v=049"></script>
-<script src="app.js?v=049"></script>
+<script src="library-import.js?v=050"></script>
+<script src="spotify-connect.js?v=050"></script>
+<script src="artwork-tools.js?v=050"></script>
+<script src="app.js?v=050"></script>
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');
@@ -200,7 +215,7 @@
  new MutationObserver(sync).observe(get('details'),{childList:true,subtree:true,characterData:true});
  function playback(){get('miniPlay').textContent=audio.paused?'▶':'Ⅱ';get('progressFill').style.width=(Number.isFinite(audio.duration)&&audio.duration>0?100*audio.currentTime/audio.duration:0)+'%'}
  for(const event of ['play','pause','timeupdate','loadedmetadata','emptied','ended'])audio.addEventListener(event,playback);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!get('player').hidden)show(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&!get('player').hidden)show(false)});
  sync();playback();
 })();
 </script>

@@ -11,6 +11,15 @@ const idOf=(v,source)=>{
  const s=clean(v);
  if(source==='Spotify'){const m=s.match(/^(?:spotify:track:|https:\/\/open\.spotify\.com\/track\/)?([A-Za-z0-9]{22})(?:\?.*)?$/);return m?m[1]:''}
  if(source==='YouTube Music'){const m=s.match(/^(?:https:\/\/(?:www\.|music\.)?youtube\.com\/watch\?v=)?([\w-]{11})(?:[&?].*)?$/);return m?m[1]:''}
+ if(source==='Apple Music'){
+  try{
+   const u=new URL(s);
+   if(u.protocol!=='https:'||u.hostname!=='music.apple.com'||u.username||u.password||u.port)return '';
+   const parts=u.pathname.split('/').filter(Boolean), kind=parts[1], last=parts[parts.length-1];
+   const id=kind==='song'?last:kind==='album'?u.searchParams.get('i'):'';
+   return /^[0-9]{1,20}$/.test(id||'')?id:'';
+  }catch{return ''}
+ }
  return '';
 };
 function track(title,artist,album,id,source,primary){
@@ -73,7 +82,7 @@ function parseTable(s,source,filename){
  const artist=find('Artist Name','Artist Name 1','Artist Names','Artists','Artist','Artist(s)','Artists Names','Track Artist','Track Artists','Performer');
  const artistFields=h.map((v,i)=>/^artistname\d+$/.test(v)?i:-1).filter(i=>i>=0);
  const album=find('Album Title','Album Name','Album','Collection Name');
- const id=find('Video ID','Spotify URI','Track URI','URI','Track ID','Spotify Track ID','URL');
+ const id=source==='Apple Music'?find('Apple Music URL','Song URL','Track URL','URL'):find('Video ID','Spotify URI','Track URI','URI','Track ID','Spotify Track ID','URL');
  if(title<0&&!(source==='YouTube Music'&&id>=0))throw Error('Missing song title column. Choose a music library export or a CSV with Title, Artist and Album columns.');
  const list=rows.map(r=>{
   const a=artistFields.length?artistFields.map(i=>r[i]).filter(Boolean):r[artist];
@@ -97,7 +106,7 @@ function parseApple(s){
  if(!dict)throw Error('This XML does not contain an Apple Music Tracks dictionary.');
  for(const el of dict.children){
   if(el.tagName!=='dict'||get(el,'Podcast')?.tagName==='true'||get(el,'Has Video')?.tagName==='true')continue;
-  const id=val(el,'Track ID');const t=track(val(el,'Name'),val(el,'Artist'),val(el,'Album'),'','Apple Music');
+  const id=val(el,'Track ID');const t=track(val(el,'Name'),val(el,'Artist'),val(el,'Album'),val(el,'Apple Music URL')||val(el,'Location'),'Apple Music');
   if(id&&t)map.set(id,t);
   if(map.size>MAX_TRACKS)throw Error('The library contains more than 30,000 tracks. Export individual playlists.');
  }
@@ -170,7 +179,9 @@ function matchTracks(imported,local,cleanSong=s=>s,overrides=[]){
  function add(map,k,s){if(!map.has(k))map.set(k,new Map());map.get(k).set(s.id,s)}
  for(const s of local){
   const cleaned=cleanSong(s);
-  if(s.spotifyTransfer?.id)add(bySource,s.spotifyTransfer.id,s);
+  if(s.spotifyTransfer?.id)add(bySource,'Spotify|'+s.spotifyTransfer.id,s);
+  if(s.youtubeMusicId)add(bySource,'YouTube Music|'+s.youtubeMusicId,s);
+  if(s.appleMusicId)add(bySource,'Apple Music|'+s.appleMusicId,s);
   for(const variant of [s,cleaned]){
    const a=norm(variant.artist);
    for(const t of titleVariants(variant.name)){
@@ -187,8 +198,8 @@ function matchTracks(imported,local,cleanSong=s=>s,overrides=[]){
    if(song)return {track:t,song,manual:true,manualReplace:override.replace};
    return {track:t,reason:'Previously linked audio is missing',manual:true};
   }
-  if(t.source==='Spotify'&&t.id){
-   const sourceHits=[...(bySource.get(t.id)||new Map()).values()];
+  if(t.id){
+   const sourceHits=[...(bySource.get(t.source+'|'+t.id)||new Map()).values()];
    if(sourceHits.length===1)return {track:t,song:sourceHits[0]};
   }
   const exact=new Map(),suggested=new Map();
@@ -268,21 +279,40 @@ function removeSpotifyTransfer(song){
  delete next.spotifyTransfer;
  return next;
 }
-// An exact imported track link and a catalog search are deliberately distinct.
+// Exact source identifiers are stored only when the user applies an import.
+function recordServiceTransfer(old,next,t){
+ if(t.source==='Spotify')return recordSpotifyTransfer(old,next,t);
+ if(t.source==='YouTube Music'&&/^[A-Za-z0-9_-]{11}$/.test(t.id||''))return {...next,youtubeMusicId:t.id};
+ if(t.source==='Apple Music'&&/^[0-9]{1,20}$/.test(t.id||''))return {...next,appleMusicId:t.id};
+ return next;
+}
+function searchQuery(song){
+ const title=String(song.name||'').trim(),artist=String(song.artist||'').trim();
+ const query=[title,/^unknown(?: artist)?$/i.test(artist)?'':artist].filter(Boolean).join(' ');
+ // Normalize malformed UTF-16 before URL encoding.
+ return encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(query)));
+}
+// Exact imported identifiers and catalog searches are deliberately distinct.
 function spotifyDestination(song){
  if(!song)return null;
  const id=song.spotifyTransfer?.id;
  if(/^[A-Za-z0-9]{22}$/.test(id||''))return {url:'https://open.spotify.com/track/'+id,linked:true};
- const title=String(song.name||'').trim();
- const artist=String(song.artist||'').trim();
- const query=[title, /^unknown(?: artist)?$/i.test(artist)?'':artist].filter(Boolean).join(' ');
- if(!query)return {url:'https://open.spotify.com/search',linked:false};
- // Replace malformed UTF-16 surrogate sequences before URL encoding.
- const encoded=encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(query)));
- return {url:'https://open.spotify.com/search/'+encoded,linked:false};
+ const q=searchQuery(song);
+ return {url:'https://open.spotify.com/search'+(q?'/'+q:''),linked:false};
+}
+function serviceDestinations(song){
+ if(!song)return [];
+ const q=searchQuery(song);
+ const apple=/^[0-9]{1,20}$/.test(song.appleMusicId||'');
+ const youtube=/^[A-Za-z0-9_-]{11}$/.test(song.youtubeMusicId||'');
+ return [
+  {service:'Spotify',...spotifyDestination(song)},
+  {service:'Apple Music',url:apple?'https://music.apple.com/us/song/'+song.appleMusicId:'https://music.apple.com/us/search'+(q?'?term='+q:''),linked:apple},
+  {service:'YouTube Music',url:youtube?'https://music.youtube.com/watch?v='+song.youtubeMusicId:'https://music.youtube.com/search'+(q?'?q='+q:''),linked:youtube}
+ ];
 }
 function csvValue(x){let s=String(x??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function missingCSV(matches){return '\uFEFF'+[['Title','Artist','Album','Source','Track ID','Status'],...matches.filter(m=>!m.song).map(({track:t,reason})=>[t.title,t.artist,t.album,t.source,t.id,reason])].map(r=>r.map(csvValue).join(',')).join('\r\n')}
-root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer,spotifyDestination};
+root.LibraryImport={parseText,readFile,combine,matchTracks,manualKey,readOverrides,manualCandidates,titleVariants,updates,missingCSV,recordSpotifyTransfer,removeSpotifyTransfer,spotifyDestination,serviceDestinations,recordServiceTransfer};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.LibraryImport;
 })(typeof globalThis!=='undefined'?globalThis:window);
