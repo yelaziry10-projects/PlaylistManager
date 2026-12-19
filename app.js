@@ -290,6 +290,7 @@ async function editSong(s){
  const album=prompt('Album (optional)',s.album||'');if(album===null){
   status('Album editing cancelled.');
  return;
+ }
  busy=true;$('import').disabled=true;$('artwork').disabled=true;let updated;
  try{
   updated={...s,name:name.trim()||s.name,artist:artist.trim(),album:album.trim(),metadataVersion:1};
