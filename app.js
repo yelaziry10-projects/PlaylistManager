@@ -293,7 +293,7 @@ async function editSong(s){
  }
  busy=true;$('import').disabled=true;$('artwork').disabled=true;let updated;
  try{
-  updated={...s,name:name.trim()||s.name,artist:artist.trim(),album:album.trim(),metadataVersion:1};
+  updated={...s,name:name.trim()||s.name,artist:artist.trim(),album:album.trim(),metadataVersion:1, titleEdited: Boolean(s.titleEdited) || ((name.trim() || s.name) !== s.name),};
   await save(updated);await refresh();if(current===s.id)now(updated);
   status('Song information saved. Artwork unchanged.');
  }catch(e){status(err(e));updated=null}

@@ -251,7 +251,10 @@ function manualCandidates(t,local,cleanSong=s=>s,query='',preferred=[]){
 function updates(s,t,replace,cleanSong=s=>s){
  const original=cleanSong(s),next={...s};
  if(replace&&t.title)next.name=t.title;
- if(t.artist&&(replace||!s.artist||norm(s.artist)==='unknownartist')){next.artist=t.artist;if(!replace&&original.name&&original.name!==s.name)next.name=original.name}
+ if(replace&&t.title!&&!s.titleEdited) {
+     next.name=t.title;
+ }
+ if(t.artist&&(replace||!s.artist||norm(s.artist)==='unknownartist')){next.artist=t.artist;if(!replace&&original.name&&original.name!==s.name&&!s.titleEdited)next.name=original.name}
  if(t.album&&(replace||!s.album))next.album=t.album;
  return next;
 }
