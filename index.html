@@ -129,6 +129,22 @@
 .artExact{color:#8fe4ab;font-size:12px}
 #artLookup{background:#1ed760;color:#121212;font-weight:700}
 @media(min-width:520px){#artResults{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    #player.immersive {
+        background: #08080c;
+        box-shadow: inset 0 0 65px #a855f7;
+        transition: background 0.5s, box-shadow 0.5s;
+        animation: ambientGlow 5s ease-in-out infinite;
+    }
+    @keyframes ambientGlow {
+        0%, 100% {
+            box-shadow: inset 0 0 65px #a855f7;
+        }
+
+        50% {
+            box-shadow: inset 0 0 100px #ec4899;
+        }
+    }
+    
 </style>
 </head>
 <body>
@@ -145,7 +161,7 @@
 <nav><button id="libraryNav" class="selected"><span>▤</span>Library</button><button id="searchNav"><span>⌕</span>Search</button><button id="playerNav"><span>♫</span>Now Playing</button></nav>
 </footer>
 <section id="player" hidden aria-label="Now Playing">
-<div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><span>♫</span></div>
+<div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><button id="immersiveToggle">Immersive</button></div>
 <span id="nowCover" class="cover">♫</span>
 <div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowService" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
 <div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
@@ -248,6 +264,9 @@
  get('openPlayer').onclick=get('playerNav').onclick=()=>show(true);
  get('miniCover').onclick=()=>show(true);
  get('closePlayer').onclick=()=>show(false);
+ get('immersiveToggle').onclick=()=>{
+get('player').classList.toggle('immersive');
+    };
  get('miniPlay').onclick=()=>get('play').click();
  get('miniNext').onclick=()=>get('next').click();
  get('libraryNav').onclick=()=>{if(typeof choose==='function')choose('all');get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
