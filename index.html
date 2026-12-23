@@ -1172,15 +1172,18 @@
                 transform: translateY(-8px) scale(1.04);
             }
         }
-        #spectrum{
+
+        #spectrum {
             display: none;
         }
-        #player.immersive.reactive #spectrum{
+
+        #player.immersive.reactive #spectrum {
             display: block;
             width: min(100%, 480px);
             height: auto;
             flex-shrink: 0;
         }
+
         #player.immersive {
             background: radial-gradient( ellipse at 35% 30%, #302043, #08080c 75% );
         }
@@ -1221,6 +1224,7 @@
                     grid-column: 2;
                 }
         }
+
         #player #immersiveToggle {
             font-size: 11px;
             font-weight: 700;
@@ -1232,257 +1236,420 @@
             padding: 10px 14px;
         }
 
-        #player.immersive #immersiveToggle{
+        #player.immersive #immersiveToggle {
             background: #ffffff;
             color: #08080c;
         }
     </style>
 </head>
 <body>
-<div class="version">PlaylistManager · v0.5.4</div>
-<h1 id="heading">Your Library</h1>
-<div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
-<input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
-<p id="status" role="status">Loading library…</p>
-<input id="search" placeholder="Search songs, artists or albums" aria-label="Search library">
-<div id="collections" aria-label="Playlists"></div><main id="list"></main>
-<footer>
-<div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><span id="miniService" hidden></span><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
-<div id="progress"><div id="progressFill"></div></div>
-<nav><button id="libraryNav" class="selected"><span>▤</span>Library</button><button id="searchNav"><span>⌕</span>Search</button><button id="playerNav"><span>♫</span>Now Playing</button></nav>
-</footer>
-<section id="player" hidden aria-label="Now Playing">
-<div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><button id="immersiveToggle">Immersive</button></div>
-<span id="nowCover" class="cover">♫</span>
-<div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowService" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
-<canvas id="spectrum" width="720" height="120" aria-hidden="true"></canvas><div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
-<div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
-</section>
-<dialog id="serviceDialog" aria-labelledby="serviceHeading">
-<div class="importHead"><h2 id="serviceHeading">Open in…</h2><button id="closeService" aria-label="Close music service chooser" autofocus>×</button></div>
-<strong id="serviceTitle"></strong><small id="serviceArtist"></small>
-<div id="serviceChoices"></div>
-<section id="youtubeResults" hidden aria-labelledby="youtubeResultHeading">
-<h3 id="youtubeResultHeading">YouTube search results</h3>
-<p id="youtubeResultMessage" role="status"></p>
-<div id="youtubeResultList"></div>
-</section>
-<details id="youtubeBeta">
-<summary>YouTube Music lookup</summary>
-<p>When you request a search, the song title and artist are sent through Playlist Manager’s server to YouTube. Matches are temporary; some videos may not be available in YouTube Music.</p>
-<p><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a> · <a href="./spotify-privacy.html" target="_blank" rel="noopener noreferrer">App privacy</a></p>
-<div class="actions"><button type="button" id="youtubeClearMatches">Clear temporary matches</button><button type="button" id="youtubeForgetMatch">Remove this match</button></div>
-</details>
-<details id="serviceLinkEditor">
-<summary>Save a direct track link</summary>
-<p>Copy a song's share link from Apple Music or YouTube Music and paste it here. This overrides the imported link until removed.</p>
-<label for="serviceLinkType">Service</label>
-<select id="serviceLinkType"><option>Apple Music</option><option>YouTube Music</option></select>
-<label for="serviceLinkInput">Song share URL</label>
-<input id="serviceLinkInput" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false">
-<div class="actions"><button type="button" id="serviceSaveLink">Save link</button><button type="button" id="serviceRemoveLink">Remove override</button></div>
-<p id="serviceLinkMessage" role="status"></p>
-</details>
-</dialog>
-<dialog id="importDialog" aria-labelledby="importHeading">
-<div class="importHead"><h2 id="importHeading">Import music library</h2><button id="closeImport" aria-label="Close import">×</button></div>
-<p>Bring songs and playlists from another service. Match them to audio you already own; no streaming audio is downloaded.</p>
-<label for="importSource">Music service</label>
-<select id="importSource"><option>Spotify</option><option>Apple Music</option><option>YouTube Music</option></select>
-<section id="spotifyDirect">
-<h3>Direct connection</h3>
-<button id="connectSpotify">Connect Spotify</button>
-<p class="help">Read Liked Songs once, then match them to your local audio. Personal-tier beta for approved test accounts. No Spotify password or streaming audio is stored.</p>
-<p class="help">Use Safari or Chrome in a normal browser tab for sign-in. <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Manage Spotify permissions</a> · <a href="./spotify-privacy.html" target="_blank" rel="noopener noreferrer">Import privacy</a>.</p>
-<button id="removeSpotifyData">Remove tracked Spotify import data</button>
-</section>
-<p id="importHelp" class="help"></p>
-<label for="importData">Choose exported music data</label>
-<input id="importData" type="file" accept=".json,.xml,.csv,.tsv,.txt" multiple>
-<p class="help">Exported files are read on this device. Direct Spotify sign-in reads song details from your account into this browser only.</p>
-<div id="importMessage" role="status" aria-live="polite"></div>
-<section id="importPreview" hidden>
-<div id="importSummary"><div><strong id="importTotal">0</strong><small>Imported tracks</small></div><div><strong id="importMatched">0</strong><small>Matched</small></div><div><strong id="importUnmatched">0</strong><small>Needs review/audio</small></div></div>
-<div id="importLocalCount"></div>
-<p id="importLocalHint" class="help" hidden></p>
-<label for="importTrackSearch">Find an imported song</label>
-<input id="importTrackSearch" type="search" placeholder="Search title, artist or album">
-<label for="importFilter">Preview songs</label>
-<select id="importFilter"><option value="all">All entries</option><option value="missing">Unmatched only</option><option value="matched">Matched only</option></select>
-<section id="manualMatchPanel" hidden aria-labelledby="manualHeading">
-<div class="manualHead"><h3 id="manualHeading">Choose local audio</h3><button id="manualClose" class="matchButton" aria-label="Close match chooser">×</button></div>
-<p class="help">Match this imported track to a file already in your library.</p>
-<strong id="manualTrack"></strong><small id="manualArtist"></small>
-<label for="manualSearch">Search local songs</label>
-<input id="manualSearch" type="search" placeholder="Title, artist or album">
-<button id="manualAll" class="matchButton">Show all local songs</button>
-<label class="check"><input type="checkbox" id="manualReplace" checked> Use imported title, artist and album for this song.</label>
-<div id="manualCandidates" role="list" aria-label="Local audio choices"></div>
-<div id="manualPage"><button id="manualPrev">Previous</button><small id="manualPageNum"></small><button id="manualNext">Next</button></div>
-<div class="actions"><button id="manualReset">Use automatic matching</button><button id="manualSkip">Skip this track</button></div>
-</section>
-<div id="importRows" role="list" aria-label="Song matches"></div>
-<div id="importPage"><button id="importPrev">Previous</button><small id="importPageNum"></small><button id="importNext">Next</button></div>
-<div class="importOptions">
-<label for="importFavorites">Favorites</label>
-<select id="importFavorites"><option value="marked">Import songs marked as liked</option><option value="all">Like all matched songs</option><option value="none">Do not change likes</option></select>
-<label class="check"><input id="importReplace" type="checkbox"> Replace existing titles, artists and albums (otherwise only fill missing details).</label>
-<label class="check"><input id="importPlaylists" type="checkbox" checked> Restore named playlists using matching songs.</label>
-<p class="help">Uncertain matches need your approval. Use Match manually to select a local file; nothing changes until you apply. Existing audio and artwork are preserved.</p>
-</div>
-<div class="actions"><button id="importApply">Apply matched songs</button><button id="importDownload">Export unmatched CSV</button><button id="importRemember">Save preview</button><button id="spotifyExport" hidden>Export for another device</button><button id="importForget">Clear preview</button></div>
-</section>
-</dialog>
-<dialog id="artworkDialog" aria-labelledby="artHeading">
-<div class="importHead"><h2 id="artHeading">Choose album cover</h2><button id="artClose" aria-label="Close cover chooser">×</button></div>
-<div class="artCurrentRow"><span id="artCurrent" class="cover">♫</span><div><strong id="artTrack"></strong><small id="artAlbum"></small><p>Current cover</p></div></div>
-<label for="artQuery">Search Apple Music artwork</label><input id="artQuery" type="search" placeholder="Artist, album or track">
-<button id="artLookup">Search covers</button>
-<p id="artStatus" role="status"></p>
-<div id="artResults"></div>
-</dialog>
-<audio id="audio" preload="metadata"></audio>
-<script src="library-import.js?v=054"></script>
-<script src="spotify-connect.js?v=054"></script>
-<script src="artwork-tools.js?v=054"></script>
-<script src="youtube-config.js?v=054"></script>
-<script src="youtube-search.js?v=054"></script>
-<script src="app.js?v=054"></script>
-<script>
-(()=>{
- const get=id=>document.getElementById(id), audio=get('audio');
-    let audioContext;
-    let analyser;
-    let frequencyData;
-    let lightingFrame=0;
-    async function setupAnalyser(){
-    if (!audioContext){
-    audioContext=new AudioContext();
-    }
+    <div class="version">PlaylistManager · v0.5.4</div>
+    <h1 id="heading">Your Library</h1>
+    <div class="actions"><button id="import">+ Import music</button><button id="artwork">Refresh missing covers</button><button id="importLibrary">Import library data</button></div>
+    <input id="files" type="file" accept="audio/*,.mp3" multiple hidden>
+    <p id="status" role="status">Loading library…</p>
+    <input id="search" placeholder="Search songs, artists or albums" aria-label="Search library">
+    <div id="collections" aria-label="Playlists"></div><main id="list"></main>
+    <footer>
+        <div id="mini"><span id="miniCover" class="cover">♫</span><button id="openPlayer"><strong id="miniTitle">Choose a song</strong><small id="miniArtist"></small></button><span id="miniService" hidden></span><button id="miniPlay" aria-label="Play or pause">▶</button><button id="miniNext" aria-label="Next song">▶▶</button></div>
+        <div id="progress"><div id="progressFill"></div></div>
+        <nav><button id="libraryNav" class="selected"><span>▤</span>Library</button><button id="searchNav"><span>⌕</span>Search</button><button id="playerNav"><span>♫</span>Now Playing</button></nav>
+    </footer>
+    <section id="player" hidden aria-label="Now Playing">
+        <div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><button id="immersiveToggle" aria-pressed="false">Immersive</button></div>
+        <span id="nowCover" class="cover">♫</span>
+        <div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowService" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
+        <canvas id="spectrum" width="720" height="120" aria-hidden="true"></canvas><div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
+        <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
+    </section>
+    <dialog id="serviceDialog" aria-labelledby="serviceHeading">
+        <div class="importHead"><h2 id="serviceHeading">Open in…</h2><button id="closeService" aria-label="Close music service chooser" autofocus>×</button></div>
+        <strong id="serviceTitle"></strong>
+        <small id="serviceArtist"></small>
+        <div id="serviceChoices"></div>
+        <section id="youtubeResults" hidden aria-labelledby="youtubeResultHeading">
+            <h3 id="youtubeResultHeading">YouTube search results</h3>
+            <p id="youtubeResultMessage" role="status"></p>
+            <div id="youtubeResultList"></div>
+        </section>
+        <details id="youtubeBeta">
+            <summary>YouTube Music lookup</summary>
+            <p>When you request a search, the song title and artist are sent through Playlist Manager’s server to YouTube. Matches are temporary; some videos may not be available in YouTube Music.</p>
+            <p><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a> · <a href="./spotify-privacy.html" target="_blank" rel="noopener noreferrer">App privacy</a></p>
+            <div class="actions"><button type="button" id="youtubeClearMatches">Clear temporary matches</button><button type="button" id="youtubeForgetMatch">Remove this match</button></div>
+        </details>
+        <details id="serviceLinkEditor">
+            <summary>Save a direct track link</summary>
+            <p>Copy a song's share link from Apple Music or YouTube Music and paste it here. This overrides the imported link until removed.</p>
+            <label for="serviceLinkType">Service</label>
+            <select id="serviceLinkType"><option>Apple Music</option><option>YouTube Music</option></select>
+            <label for="serviceLinkInput">Song share URL</label>
+            <input id="serviceLinkInput" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="actions"><button type="button" id="serviceSaveLink">Save link</button><button type="button" id="serviceRemoveLink">Remove override</button></div>
+            <p id="serviceLinkMessage" role="status"></p>
+        </details>
+    </dialog>
+    <dialog id="importDialog" aria-labelledby="importHeading">
+        <div class="importHead"><h2 id="importHeading">Import music library</h2><button id="closeImport" aria-label="Close import">×</button></div>
+        <p>Bring songs and playlists from another service. Match them to audio you already own; no streaming audio is downloaded.</p>
+        <label for="importSource">Music service</label>
+        <select id="importSource"><option>Spotify</option><option>Apple Music</option><option>YouTube Music</option></select>
+        <section id="spotifyDirect">
+            <h3>Direct connection</h3>
+            <button id="connectSpotify">Connect Spotify</button>
+            <p class="help">Read Liked Songs once, then match them to your local audio. Personal-tier beta for approved test accounts. No Spotify password or streaming audio is stored.</p>
+            <p class="help">Use Safari or Chrome in a normal browser tab for sign-in. <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Manage Spotify permissions</a> · <a href="./spotify-privacy.html" target="_blank" rel="noopener noreferrer">Import privacy</a>.</p>
+            <button id="removeSpotifyData">Remove tracked Spotify import data</button>
+        </section>
+        <p id="importHelp" class="help"></p>
+        <label for="importData">Choose exported music data</label>
+        <input id="importData" type="file" accept=".json,.xml,.csv,.tsv,.txt" multiple>
+        <p class="help">Exported files are read on this device. Direct Spotify sign-in reads song details from your account into this browser only.</p>
+        <div id="importMessage" role="status" aria-live="polite"></div>
+        <section id="importPreview" hidden>
+            <div id="importSummary"><div><strong id="importTotal">0</strong><small>Imported tracks</small></div><div><strong id="importMatched">0</strong><small>Matched</small></div><div><strong id="importUnmatched">0</strong><small>Needs review/audio</small></div></div>
+            <div id="importLocalCount"></div>
+            <p id="importLocalHint" class="help" hidden></p>
+            <label for="importTrackSearch">Find an imported song</label>
+            <input id="importTrackSearch" type="search" placeholder="Search title, artist or album">
+            <label for="importFilter">Preview songs</label>
+            <select id="importFilter"><option value="all">All entries</option><option value="missing">Unmatched only</option><option value="matched">Matched only</option></select>
+            <section id="manualMatchPanel" hidden aria-labelledby="manualHeading">
+                <div class="manualHead"><h3 id="manualHeading">Choose local audio</h3><button id="manualClose" class="matchButton" aria-label="Close match chooser">×</button></div>
+                <p class="help">Match this imported track to a file already in your library.</p>
+                <strong id="manualTrack"></strong><small id="manualArtist"></small>
+                <label for="manualSearch">Search local songs</label>
+                <input id="manualSearch" type="search" placeholder="Title, artist or album">
+                <button id="manualAll" class="matchButton">Show all local songs</button>
+                <label class="check"><input type="checkbox" id="manualReplace" checked> Use imported title, artist and album for this song.</label>
+                <div id="manualCandidates" role="list" aria-label="Local audio choices"></div>
+                <div id="manualPage"><button id="manualPrev">Previous</button><small id="manualPageNum"></small><button id="manualNext">Next</button></div>
+                <div class="actions"><button id="manualReset">Use automatic matching</button><button id="manualSkip">Skip this track</button></div>
+            </section>
+            <div id="importRows" role="list" aria-label="Song matches"></div>
+            <div id="importPage"><button id="importPrev">Previous</button><small id="importPageNum"></small><button id="importNext">Next</button></div>
+            <div class="importOptions">
+                <label for="importFavorites">Favorites</label>
+                <select id="importFavorites"><option value="marked">Import songs marked as liked</option><option value="all">Like all matched songs</option><option value="none">Do not change likes</option></select>
+                <label class="check"><input id="importReplace" type="checkbox"> Replace existing titles, artists and albums (otherwise only fill missing details).</label>
+                <label class="check"><input id="importPlaylists" type="checkbox" checked> Restore named playlists using matching songs.</label>
+                <p class="help">Uncertain matches need your approval. Use Match manually to select a local file; nothing changes until you apply. Existing audio and artwork are preserved.</p>
+            </div>
+            <div class="actions"><button id="importApply">Apply matched songs</button><button id="importDownload">Export unmatched CSV</button><button id="importRemember">Save preview</button><button id="spotifyExport" hidden>Export for another device</button><button id="importForget">Clear preview</button></div>
+        </section>
+    </dialog>
+    <dialog id="artworkDialog" aria-labelledby="artHeading">
+        <div class="importHead"><h2 id="artHeading">Choose album cover</h2><button id="artClose" aria-label="Close cover chooser">×</button></div>
+        <div class="artCurrentRow"><span id="artCurrent" class="cover">♫</span><div><strong id="artTrack"></strong><small id="artAlbum"></small><p>Current cover</p></div></div>
+        <label for="artQuery">Search Apple Music artwork</label>
+        <input id="artQuery" type="search" placeholder="Artist, album or track">
+        <button id="artLookup">Search covers</button>
+        <p id="artStatus" role="status"></p>
+        <div id="artResults"></div>
+    </dialog>
+    <audio id="audio" preload="metadata"></audio>
+    <script src="library-import.js?v=054"></script>
+    <script src="spotify-connect.js?v=054"></script>
+    <script src="artwork-tools.js?v=054"></script>
+    <script src="youtube-config.js?v=054"></script>
+    <script src="youtube-search.js?v=054"></script>
+    <script src="app.js?v=054"></script>
+    <script>
+        (()=>{
+        const get=id=>document.getElementById(id), audio=get('audio');
+        // Immersive mode reads a separate, silently decoded copy of the current song.
+        // Never attach the HTML audio element to an AudioContext: it owns playback.
+        const player = get('player');
+        const FFT_SIZE = 1024;
+        const ANALYSIS_RATE = 16000;
+        const MAX_ANALYSIS_SECONDS = 600;
+        const MAX_ANALYSIS_BYTES = 40 * 1024 * 1024;
+        const frequencyData = new Uint8Array(FFT_SIZE / 2);
+        const real = new Float64Array(FFT_SIZE);
+        const imag = new Float64Array(FFT_SIZE);
+        const windowWeights = new Float64Array(FFT_SIZE);
+        const bitReversed = new Uint16Array(FFT_SIZE);
+        const cosine = new Float64Array(FFT_SIZE / 2);
+        const sine = new Float64Array(FFT_SIZE / 2);
 
-    await audioContext.resume();
+        let decodedTrack = null;
+        let decodedSource = '';
+        let channelLeft = null;
+        let channelRight = null;
+        let decodeJob = null;
+        let failedSource = '';
+        let lightingFrame = 0;
+        let lastSpectrumFrame = -1;
 
-    if(!analyser){
-    analyser=audioContext.createAnalyser();
-    analyser.fftSize=2048;
+        // Precompute the FFT's Hann window, bit-reversal indices and rotations.
+        for (let i = 0; i < FFT_SIZE; i++) {
+        windowWeights[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (FFT_SIZE - 1));
+        let reversed = 0;
+        for (let value = i, bits = FFT_SIZE; bits > 1; bits >>= 1, value >>= 1) {
+        reversed = (reversed << 1) | (value & 1);
+        }
+        bitReversed[i] = reversed;
+        if (i < FFT_SIZE / 2) {
+        cosine[i] = Math.cos(-2 * Math.PI * i / FFT_SIZE);
+        sine[i] = Math.sin(-2 * Math.PI * i / FFT_SIZE);
+        }
+        }
 
-    const source=audioContext.createMediaElementSource(audio);
-    source.connect(analyser);
-    analyser.connect(audioContext.destination);
+        function visualActive() {
+        return !document.hidden && !player.hidden && player.classList.contains('immersive');
+        }
 
-    frequencyData=new Uint8Array(analyser.frequencyBinCount);
-    }
-    }
-    
-    function getBass(){
-    analyser.getByteFrequencyData(frequencyData);
+        // Decode only a local object URL; no song is uploaded or sent to a server.
+        async function decodeTrack(source, signal) {
+        const response = await fetch(source, { signal });
+        if (!response.ok) throw new Error('Unable to read local audio');
+        const blob = await response.blob();
+        if (blob.size > MAX_ANALYSIS_BYTES) throw new Error('Track exceeds analysis size limit');
+        const buffer = await blob.arrayBuffer();
+        if (signal.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+        const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OfflineContext) throw new Error('Offline audio decoding unavailable');
+        const context = new OfflineContext(1, 1, ANALYSIS_RATE);
+        // Decoding does not play, render or connect anything to the live audio graph.
+        return context.decodeAudioData(buffer);
+        }
 
-    let total=0;
+        function releaseDecodedTrack() {
+        decodedTrack = null;
+        decodedSource = '';
+        channelLeft = channelRight = null;
+        lastSpectrumFrame = -1;
+        frequencyData.fill(0);
+        }
 
-    for(let i=1; i<=6; i++){
-    total +=frequencyData[i];
-    }
+        function stopLighting() {
+        cancelAnimationFrame(lightingFrame);
+        lightingFrame = 0;
+        player.classList.remove('reactive');
+        }
 
-    return total /6 /255;
+        function stopAnalysis() {
+        stopLighting();
+        releaseDecodedTrack();
+        if (decodeJob) decodeJob.controller.abort();
+        }
 
-    }
-    let spectrumColor='#c084fc';
-    function updateSpectrumColor(){
-    const img=get('nowCover').querySelector('img');
-    spectrumColor='#c084fc';
+        // Only one decode at a time. Reject old results when source or visibility changes.
+        async function setupAnalyser() {
+        const source = audio.src;
+        if (!visualActive() || !source.startsWith('blob:') ||
+        audio.readyState < 1 || !Number.isFinite(audio.duration) ||
+        audio.duration <= 0 || audio.duration > MAX_ANALYSIS_SECONDS) return false;
 
-    if(!img?.complete || !img.naturalWidth) return;
+        if (decodedSource === source && decodedTrack) return true;
+        if (decodeJob) {
+        if (decodeJob.source !== source) decodeJob.controller.abort();
+        return false;
+        }
+        if (failedSource === source) return false;
 
-    try{
-    const canvas=document.createElement('canvas');
-    canvas.width=canvas.height=1;
+        releaseDecodedTrack();
+        const controller = new AbortController();
+        decodeJob = { source, controller };
 
-    const ctx=canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, 1, 1);
+        try {
+        const result = await decodeTrack(source, controller.signal);
+        if (controller.signal.aborted || source !== audio.src || !visualActive()) return false;
+        if (result.duration > MAX_ANALYSIS_SECONDS + 1 || !result.numberOfChannels) return false;
 
-    const[r, g, b]=ctx.getImageData(0, 0, 1, 1).data;
+        decodedTrack = result;
+        decodedSource = source;
+        channelLeft = result.getChannelData(0);
+        channelRight = result.numberOfChannels > 1 ? result.getChannelData(1) : channelLeft;
+        return true;
+        } catch (error) {
+        if (!controller.signal.aborted) {
+        failedSource = source;
+        console.warn('Immersive spectrum unavailable:', error);
+        }
+        return false;
+        } finally {
+        decodeJob = null;
+        // A skip or quick hide/reopen may have interrupted the previous decode.
+        if (visualActive() && (controller.signal.aborted || source !== audio.src)) {
+        queueMicrotask(startVisuals);
+        }
+        }
+        }
 
-    spectrumColor = 'rgb(' + r + ', ' + g + ', ' + b + ')';
-    } catch(error){
-    console.warn(error);
-    }
-    }
+        // Calculate the spectrum at the audio element's actual playback position.
+        function readSpectrum() {
+        if (!channelLeft || audio.paused || audio.ended) {
+        frequencyData.fill(0);
+        lastSpectrumFrame = -1;
+        return;
+        }
 
-    new MutationObserver(updateSpectrumColor).observe(
-    get('nowCover'),
-    { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'src'] }
-    );
-    function drawSpectrum() {
-    const canvas = get('spectrum');
-    const ctx = canvas.getContext('2d');
+        const timeFrame = Math.floor(audio.currentTime * 30);
+        if (timeFrame === lastSpectrumFrame) return;
+        lastSpectrumFrame = timeFrame;
+        const start = Math.floor(audio.currentTime * decodedTrack.sampleRate) - FFT_SIZE / 2;
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < FFT_SIZE; i++) {
+        const index = start + i;
+        const sample = index >= 0 && index < channelLeft.length
+        ? (channelLeft[index] + channelRight[index]) * 0.5 : 0;
+        real[bitReversed[i]] = sample * windowWeights[i];
+        imag[bitReversed[i]] = 0;
+        }
 
-    const bars = 48;
-    const spacing = canvas.width / bars;
+        // Iterative radix-2 FFT: converts the short sample window into frequencies.
+        for (let size = 2; size <= FFT_SIZE; size *= 2) {
+        const half = size / 2;
+        const stride = FFT_SIZE / size;
+        for (let base = 0; base < FFT_SIZE; base += size) {
+        for (let j = 0; j < half; j++) {
+        const a = base + j;
+        const b = a + half;
+        const k = j * stride;
+        const tr = real[b] * cosine[k] - imag[b] * sine[k];
+        const ti = real[b] * sine[k] + imag[b] * cosine[k];
+        real[b] = real[a] - tr;
+        imag[b] = imag[a] - ti;
+        real[a] += tr;
+        imag[a] += ti;
+        }
+        }
+        }
 
-    ctx.fillStyle = spectrumColor;
+        // Normalize logarithmic magnitudes to the old visualizer's 0–255 scale.
+        for (let i = 0; i < frequencyData.length; i++) {
+        const magnitude = Math.hypot(real[i], imag[i]) * 4 / FFT_SIZE;
+        const db = 20 * Math.log10(Math.max(magnitude, 1e-9));
+        frequencyData[i] = Math.round(255 * Math.max(0, Math.min(1, (db + 75) / 60)));
+        }
+        }
 
-    for (let i = 0; i < bars; i++) {
-        const index = 1 + Math.floor((i / 47) ** 2 * 180);
+        function getBass() {
+        let total = 0;
+        for (let i = 2; i <= 8; i++) total += frequencyData[i];
+        return total / 7 / 255;
+        }
+        let spectrumColor='#c084fc';
+        function updateSpectrumColor(){
+        const img=get('nowCover').querySelector('img');
+        spectrumColor='#c084fc';
+
+        if(!img?.complete || !img.naturalWidth) return;
+
+        try{
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=1;
+
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 1, 1);
+
+        const[r, g, b]=ctx.getImageData(0, 0, 1, 1).data;
+
+        spectrumColor = 'rgb(' + r + ', ' + g + ', ' + b + ')';
+        } catch(error){
+        console.warn(error);
+        }
+        }
+
+        new MutationObserver(updateSpectrumColor).observe(
+        get('nowCover'),
+        { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'src'] }
+        );
+        function drawSpectrum() {
+        const canvas = get('spectrum');
+        const ctx = canvas.getContext('2d');
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const bars = 48;
+        const spacing = canvas.width / bars;
+
+        ctx.fillStyle = spectrumColor;
+
+        for (let i = 0; i < bars; i++) {
+        const index = 2 + Math.floor((i / 47) ** 2 * 320);
         const strength = audio.paused ? 0 : frequencyData[index] / 255;
         const height = Math.max(3, strength * canvas.height);
 
         ctx.fillRect(i * spacing, canvas.height - height, spacing - 4, height);
-    }
-}
-
-    function updateLighting() {
-    cancelAnimationFrame(lightingFrame);
-    const player = get('player');
-
-    if (player.hidden || !player.classList.contains('immersive')) {
-        return;
-    }
-
-    const bass = audio.paused ? 0 : getBass();
-
-    player.style.setProperty('--glow-size', (30 + bass * 85) + 'px');
-    drawSpectrum();
-    lightingFrame = requestAnimationFrame(updateLighting);
-}
-
- function show(open){get('player').hidden=!open;document.body.classList.toggle('playerOpen',open);if(open)get('closePlayer').focus();else get('openPlayer').focus()}
- get('openPlayer').onclick=get('playerNav').onclick=()=>show(true);
- get('miniCover').onclick=()=>show(true);
- get('closePlayer').onclick=()=>show(false);
-get('immersiveToggle').onclick = async () => {
-    const player = get('player');
-    const enabled = player.classList.toggle('immersive');
-
-    if (enabled) {
-        try {
-          if(/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
-            await setupAnalyser();
-
-            if (!player.hidden && player.classList.contains('immersive')) {
-                player.classList.add('reactive');
-                updateLighting();
-            }
-        } catch (error) {
-            console.error(error);
         }
-    } else {
-    cancelAnimationFrame(lightingFrame);
-    player.classList.remove('reactive');
-    }
-};
- get('miniPlay').onclick=()=>get('play').click();
- get('miniNext').onclick=()=>get('next').click();
- get('libraryNav').onclick=()=>{if(typeof choose==='function')choose('all');get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
- get('searchNav').onclick=()=>{get('heading').textContent='Search';get('libraryNav').classList.remove('selected');get('searchNav').classList.add('selected');window.scrollTo(0,0);get('search').focus()};
- function sync(){get('miniTitle').textContent=get('now').textContent;get('miniArtist').textContent=get('nowArtist').textContent}
- new MutationObserver(sync).observe(get('details'),{childList:true,subtree:true,characterData:true});
- function playback(){get('miniPlay').textContent=audio.paused?'▶':'Ⅱ';get('progressFill').style.width=(Number.isFinite(audio.duration)&&audio.duration>0?100*audio.currentTime/audio.duration:0)+'%'}
- for(const event of ['play','pause','timeupdate','loadedmetadata','emptied','ended'])audio.addEventListener(event,playback);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&!get('player').hidden)show(false)});
- sync();playback();
-})();
-</script>
+        }
+
+        function updateLighting() {
+        cancelAnimationFrame(lightingFrame);
+        if (!visualActive() || !decodedTrack || decodedSource !== audio.src) {
+        stopLighting();
+        return;
+        }
+        readSpectrum();
+        const bass = audio.paused ? 0 : getBass();
+        player.style.setProperty('--glow-size', (30 + bass * 85) + 'px');
+        drawSpectrum();
+        lightingFrame = requestAnimationFrame(updateLighting);
+        }
+
+        async function startVisuals() {
+        if (!visualActive()) return;
+        const ready = await setupAnalyser();
+        if (ready && visualActive() && decodedSource === audio.src) {
+        player.classList.add('reactive');
+        updateLighting();
+        }
+        }
+
+        // Keep the selected mode when closing Now Playing, but release analysis memory.
+        function show(open) {
+        player.hidden = !open;
+        document.body.classList.toggle('playerOpen', open);
+        if (open) {
+        get('closePlayer').focus();
+        startVisuals();
+        } else {
+        stopAnalysis();
+        get('openPlayer').focus();
+        }
+        }
+        get('openPlayer').onclick = get('playerNav').onclick = () => show(true);
+        get('miniCover').onclick = () => show(true);
+        get('closePlayer').onclick = () => show(false);
+
+        get('immersiveToggle').onclick = () => {
+        const enabled = player.classList.toggle('immersive');
+        get('immersiveToggle').setAttribute('aria-pressed', String(enabled));
+        if (enabled) {
+        failedSource = '';
+        startVisuals();
+        } else {
+        stopAnalysis();
+        }
+        };
+
+        // Source changes and backgrounding affect visuals only, never audio playback.
+        audio.addEventListener('emptied', () => {
+        failedSource = '';
+        stopAnalysis();
+        });
+        audio.addEventListener('loadedmetadata', () => startVisuals());
+        audio.addEventListener('error', () => stopAnalysis());
+        document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopAnalysis();
+        else startVisuals();
+        });
+        get('miniPlay').onclick=()=>get('play').click();
+        get('miniNext').onclick=()=>get('next').click();
+        get('libraryNav').onclick=()=>{if(typeof choose==='function')choose('all');get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
+        get('searchNav').onclick=()=>{get('heading').textContent='Search';get('libraryNav').classList.remove('selected');get('searchNav').classList.add('selected');window.scrollTo(0,0);get('search').focus()};
+        function sync(){get('miniTitle').textContent=get('now').textContent;get('miniArtist').textContent=get('nowArtist').textContent}
+        new MutationObserver(sync).observe(get('details'),{childList:true,subtree:true,characterData:true});
+        function playback(){get('miniPlay').textContent=audio.paused?'▶':'Ⅱ';get('progressFill').style.width=(Number.isFinite(audio.duration)&&audio.duration>0?100*audio.currentTime/audio.duration:0)+'%'}
+        for(const event of ['play','pause','timeupdate','loadedmetadata','emptied','ended'])audio.addEventListener(event,playback);
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&!get('player').hidden)show(false)});
+        sync();playback();
+        })();
+    </script>
 </body>
 </html>
+
+
+
