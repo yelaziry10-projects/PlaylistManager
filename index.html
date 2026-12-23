@@ -1457,6 +1457,7 @@ get('immersiveToggle').onclick = async () => {
 
     if (enabled) {
         try {
+          if(/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
             await setupAnalyser();
 
             if (!player.hidden && player.classList.contains('immersive')) {
