@@ -1240,6 +1240,83 @@
             background: #ffffff;
             color: #08080c;
         }
+
+        #immersiveView {
+            display: none;
+        }
+
+        #player.immersive #immersiveView {
+            display: block;
+            background: #202027;
+            color: white;
+            border: 1px solid #ffffff30;
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 13px;
+        }
+
+        #player.immersive .playerHeader > strong {
+            display: none;
+        }
+
+        #player.immersive[data-view="cinema"] {
+            display: flex;
+            justify-content: safe center;
+            animation: none;
+            box-shadow: none;
+        }
+
+            #player.immersive[data-view="cinema"][hidden] {
+                display: none;
+            }
+
+            #player.immersive[data-view="cinema"] #nowCover {
+                width: min(82vw, 52vh, 520px);
+            }
+
+            #player.immersive[data-view="cinema"] #details {
+                text-align: center;
+            }
+
+        #player.immersive[data-view="cinema"] {
+            background: radial-gradient( ellipse at 50% 30%, color-mix(in srgb, var(--album-color, #a855f7) 35%, #121212), #08080c 80% );
+        }
+
+        #lyricsPanel {
+            display: none;
+        }
+
+        #player.immersive[data-view="lyrics"] #lyricsPanel {
+            display: block;
+            width: 100%;
+            max-width: 480px;
+            grid-column: 2;
+        }
+
+        #lyricsLine {
+            font-size: 30px;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        #lyricsStatus {
+            font-size: 13px;
+            color: #bdbdc5;
+            margin: 8px 0 0;
+        }
+
+            #lyricsStatus:empty {
+                display: none;
+            }
+
+        #lyricsLine {
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        #player.immersive[data-view="lyrics"] #nowCover {
+            width: min(44vw, 180px, 24vh);
+        }
     </style>
 </head>
 <body>
@@ -1256,10 +1333,21 @@
         <nav><button id="libraryNav" class="selected"><span>▤</span>Library</button><button id="searchNav"><span>⌕</span>Search</button><button id="playerNav"><span>♫</span>Now Playing</button></nav>
     </footer>
     <section id="player" hidden aria-label="Now Playing">
-        <div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><button id="immersiveToggle" aria-pressed="false">Immersive</button></div>
+        <div class="playerHeader">
+            <button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><select id="immersiveView" aria-label="Immersive layout">
+                <option value="cinema">Cinema</option>
+                <option value="spectrum">Spectrum</option>
+                <option value="lyrics">Lyrics</option>
+            </select><button id="immersiveToggle" aria-pressed="false">Immersive</button>
+        </div>
         <span id="nowCover" class="cover">♫</span>
         <div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowService" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
-        <canvas id="spectrum" width="720" height="120" aria-hidden="true"></canvas><div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
+        <canvas id="spectrum" width="720" height="120" aria-hidden="true"></canvas><section id="lyricsPanel">
+            <p id="lyricsLine">No lyrics available</p>
+            <button id="importLyrics" type="button">Import lyrics</button>
+            <p id="lyricsStatus" role="status"></p>
+            <input id="lyricsFile" type="file" accept=".lrc" hidden>
+        </section><div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
         <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
     </section>
     <dialog id="serviceDialog" aria-labelledby="serviceHeading">
@@ -1394,9 +1482,29 @@
         sine[i] = Math.sin(-2 * Math.PI * i / FFT_SIZE);
         }
         }
+        function parseLrc(text) {
+        const lyrics = [];
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+
+        for (const line of lines) {
+        const match = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+        if (match) {
+        const time = Number(match[1]) * 60 + Number(match[2]);
+        if (!Number.isFinite(time)) continue;
+        lyrics.push({
+        time: time,
+        text: match[3].trim()
+        });
+        }
+        }
+        lyrics.sort((a, b) => a.time - b.time);
+        return lyrics;
+        }
 
         function visualActive() {
-        return !document.hidden && !player.hidden && player.classList.contains('immersive');
+        return !document.hidden && !player.hidden &&
+        player.classList.contains('immersive') &&
+        player.dataset.view === 'spectrum';
         }
 
         // Decode only a local object URL; no song is uploaded or sent to a server.
@@ -1545,6 +1653,7 @@
         function updateSpectrumColor(){
         const img=get('nowCover').querySelector('img');
         spectrumColor='#c084fc';
+        player.style.setProperty('--album-color', spectrumColor);
 
         if(!img?.complete || !img.naturalWidth) return;
 
@@ -1558,6 +1667,7 @@
         const[r, g, b]=ctx.getImageData(0, 0, 1, 1).data;
 
         spectrumColor = 'rgb(' + r + ', ' + g + ', ' + b + ')';
+        player.style.setProperty('--album-color', spectrumColor);
         } catch(error){
         console.warn(error);
         }
@@ -1609,12 +1719,100 @@
         }
         }
 
+        function updateLyrics() {
+        const time = audio.currentTime;
+        const song = songs.find(s => s.id === current);
+
+        if (!song || !Array.isArray(song.syncedLyrics) || !song.syncedLyrics.length) {
+        get('lyricsLine').textContent = 'No lyrics available';
+        return;
+        }
+
+        let activeLine = '';
+        for (const line of song.syncedLyrics) {
+        if (line.time > time) break;
+        activeLine = line.text;
+        }
+        get('lyricsLine').textContent = activeLine;
+        }
+
+        // Capture the song selected when the file picker opens.
+        // Never apply lyrics to a different track if playback changes.
+        let lyricsSongId = null;
+        const lyricsInput = get('lyricsFile');
+
+        function lyricsStatus(message) {
+        get('lyricsStatus').textContent = message;
+        status(message);
+        }
+
+        get('importLyrics').onclick = () => {
+        if (busy) {
+        lyricsStatus('Please wait for the current operation to finish.');
+        return;
+        }
+        if (!songs.some(s => s.id === current)) {
+        lyricsStatus('Choose a song before importing lyrics.');
+        return;
+        }
+        lyricsSongId = current;
+        lyricsInput.value = '';
+        lyricsInput.click();
+        };
+
+        lyricsInput.onchange = async () => {
+        const file = lyricsInput.files[0];
+        const songId = lyricsSongId;
+        lyricsInput.value = '';
+        lyricsSongId = null;
+        if (!file) return;
+        if (busy) {
+        lyricsStatus('Please try again once the current operation finishes.');
+        return;
+        }
+        if (songId === null || current !== songId) {
+        lyricsStatus('The song changed. Select the intended song and try again.');
+        return;
+        }
+
+        busy = true;
+        try {
+        if (file.size > 512 * 1024) {
+        throw new Error('Lyrics file exceeds 512 KB.');
+        }
+        const text = await file.text();
+        const lyrics = parseLrc(text);
+        if (!lyrics.some(line => line.text.length > 0)) {
+        throw new Error('No timestamped lyrics found in this file.');
+        }
+        if (current !== songId) {
+        throw new Error('The song changed. Import again for the intended song.');
+        }
+        const song = songs.find(s => s.id === songId);
+        if (!song) throw new Error('The selected song is no longer in your library.');
+
+        await save({...song, syncedLyrics: lyrics});
+        await refresh();
+        updateLyrics();
+        lyricsStatus('Lyrics imported successfully.');
+        } catch (error) {
+        lyricsStatus('Lyrics import failed: ' + err(error));
+        } finally {
+        busy = false;
+        }
+        };
+
+        for (const event of ['timeupdate', 'seeked', 'loadedmetadata', 'emptied']) {
+        audio.addEventListener(event, updateLyrics);
+        }
+
         // Keep the selected mode when closing Now Playing, but release analysis memory.
         function show(open) {
         player.hidden = !open;
         document.body.classList.toggle('playerOpen', open);
         if (open) {
         get('closePlayer').focus();
+        updateLyrics();
         startVisuals();
         } else {
         stopAnalysis();
@@ -1629,7 +1827,18 @@
         const enabled = player.classList.toggle('immersive');
         get('immersiveToggle').setAttribute('aria-pressed', String(enabled));
         if (enabled) {
+        updateLyrics();
         failedSource = '';
+        startVisuals();
+        } else {
+        stopAnalysis();
+        }
+        };
+        player.dataset.view=get('immersiveView').value;
+        get('immersiveView').onchange = () => {
+        player.dataset.view = get('immersiveView').value;
+        updateLyrics();
+        if (player.dataset.view === 'spectrum') {
         startVisuals();
         } else {
         stopAnalysis();
@@ -1661,6 +1870,5 @@
     </script>
 </body>
 </html>
-
 
 
