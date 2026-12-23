@@ -1157,8 +1157,10 @@
         }
 
         #player.immersive #nowCover {
-            animation: coverFloat 6s ease-in-out infinite;
-            box-shadow: 0 0 45px #a855f766;
+            width: min(88vw, 440px, 44vh);
+            border-radius: 18px;
+            box-shadow: 0 20px 80px #0008;
+            animation: none;
         }
 
         @keyframes coverFloat {
@@ -1169,6 +1171,55 @@
             50% {
                 transform: translateY(-8px) scale(1.04);
             }
+        }
+        #spectrum{
+            display: none;
+        }
+        #player.immersive.reactive #spectrum{
+            display: block;
+            width: min(100%, 480px);
+            height: auto;
+            flex-shrink: 0;
+        }
+        #player.immersive {
+            background: radial-gradient( ellipse at 35% 30%, #302043, #08080c 75% );
+        }
+
+            #player.immersive #immersiveToggle {
+                font-size: 14px;
+            }
+
+        @media (min-width: 900px) and (min-height: 560px) {
+            #player.immersive {
+                display: grid;
+                grid-template-columns: minmax(0, 440px) minmax(0, 420px);
+                gap: 18px 48px;
+                justify-content: center;
+                align-content: center;
+            }
+
+                #player.immersive[hidden] {
+                    display: none;
+                }
+
+                #player.immersive .playerHeader {
+                    grid-column: 1 / -1;
+                    max-width: none;
+                }
+
+                #player.immersive #nowCover {
+                    grid-column: 1;
+                    grid-row: 2 / 6;
+                    width: 100%;
+                    align-self: center;
+                }
+
+                #player.immersive #details,
+                #player.immersive #spectrum,
+                #player.immersive #timeline,
+                #player.immersive #controls {
+                    grid-column: 2;
+                }
         }
     </style>
 </head>
@@ -1189,7 +1240,7 @@
 <div class="playerHeader"><button id="closePlayer" aria-label="Close player">⌄</button><strong>NOW PLAYING</strong><button id="immersiveToggle">Immersive</button></div>
 <span id="nowCover" class="cover">♫</span>
 <div id="details"><strong id="now">Choose a song</strong><small id="nowArtist"></small><span id="nowService" hidden></span><button id="nowLike" aria-label="Like current song">♡</button></div>
-<div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
+<canvas id="spectrum" width="720" height="120" aria-hidden="true"></canvas><div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
 <div id="controls"><button id="shuffle" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">◀◀</button><button id="play" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">▶▶</button><button id="repeat" aria-label="Repeat">↻</button></div>
 </section>
 <dialog id="serviceDialog" aria-labelledby="serviceHeading">
@@ -1321,6 +1372,26 @@
 
     }
 
+    function drawSpectrum() {
+    const canvas = get('spectrum');
+    const ctx = canvas.getContext('2d');
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const bars = 48;
+    const spacing = canvas.width / bars;
+
+    ctx.fillStyle = '#c084fc';
+
+    for (let i = 0; i < bars; i++) {
+        const index = 1 + Math.floor((i / 47) ** 2 * 180);
+        const strength = audio.paused ? 0 : frequencyData[index] / 255;
+        const height = Math.max(3, strength * canvas.height);
+
+        ctx.fillRect(i * spacing, canvas.height - height, spacing - 4, height);
+    }
+}
+
     function updateLighting() {
     cancelAnimationFrame(lightingFrame);
     const player = get('player');
@@ -1332,7 +1403,7 @@
     const bass = audio.paused ? 0 : getBass();
 
     player.style.setProperty('--glow-size', (30 + bass * 85) + 'px');
-
+    drawSpectrum();
     lightingFrame = requestAnimationFrame(updateLighting);
 }
 
