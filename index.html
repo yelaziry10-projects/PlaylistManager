@@ -1317,6 +1317,40 @@
         #player.immersive[data-view="lyrics"] #nowCover {
             width: min(44vw, 180px, 24vh);
         }
+        #player.immersive[data-view="cinema"] #nowCover {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 0;
+            box-shadow: none;
+            pointer-events: none;
+        }
+        #player.immersive[data-view="lyrics"] #nowCover::after{
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                #0008,
+            transparent 35%,
+            #0005 55%,
+            #000 100%
+            );
+        }
+        #player.immersive[data-view="cinema"]
+        :is(.playerHeader, #details, #timeline, #controls){
+            position: relative;
+            z-index: 1;
+
+        }
+        #player.immersive[data-view="cinema"] .playerHeader{
+            margin-bottom: auto;
+
+        }
+
+        #player.immersive[data-view="cinema"]{
+            justify-content: flex-end;
+        }
     </style>
 </head>
 <body>
