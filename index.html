@@ -237,12 +237,12 @@
             }
 
         #nowCover {
-            width: min(100%,380px,45vh);
+            width: min(100%, 380px, 45vh);
             height: auto;
             aspect-ratio: 1;
             flex: none;
             box-shadow: 0 12px 30px #0005;
-            font-size: 64px
+            font-size: 64px;
         }
 
         #details, #timeline, #controls {
@@ -1271,7 +1271,15 @@
             }
 
             #player.immersive[data-view="cinema"] #nowCover {
-                width: min(82vw, 52vh, 520px);
+                width: auto;
+                position: absolute;
+                height: auto;
+                inset: 12px;
+                aspect-ratio: auto;
+                border-radius: 16px;
+                border: 2px solid var(--album-color, #a855f7);
+                box-shadow: 0 0 25px var(--album-color, #a855f7);
+                pointer-events: none;
             }
 
             #player.immersive[data-view="cinema"] #details {
