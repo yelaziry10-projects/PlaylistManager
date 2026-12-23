@@ -1,151 +1,1176 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#121212">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>PlaylistManager</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#121212;color:#fff;font:16px system-ui;padding:calc(24px + env(safe-area-inset-top)) 18px calc(155px + env(safe-area-inset-bottom))}button,input{font:inherit}button{border:0;color:white;background:#292929;border-radius:24px;padding:12px;cursor:pointer}button:disabled{opacity:.5}button.active,#import{background:#1ed760;color:#111}h1{font-size:32px;margin:8px 0 20px}.version,#status,small{color:#aaa;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}#search{width:100%;padding:14px;border:0;border-radius:10px;background:#292929;color:white;margin-top:8px}#list{display:grid;gap:8px;margin-top:20px}.song{display:flex;align-items:center;gap:4px}.song>button:not(.track){background:transparent;color:#aaa;padding:10px}.track{flex:1;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border-radius:8px;min-width:0;padding:6px}.track>span:last-child{min-width:0;overflow-wrap:anywhere}.track small{display:block;margin-top:4px}.cover{position:relative;display:grid;place-items:center;width:56px;height:56px;flex:0 0 56px;background:#303030;border-radius:5px;overflow:hidden;color:#aaa}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}footer{position:fixed;z-index:3;bottom:0;left:0;right:0;background:#121212;padding:0 8px env(safe-area-inset-bottom)}#mini{display:flex;align-items:center;gap:10px;background:#303030;border-radius:10px;padding:8px}#mini .cover{width:44px;height:44px;flex-basis:44px}#openPlayer{flex:1;min-width:0;text-align:left;background:transparent;padding:4px;overflow-wrap:anywhere}#miniArtist,#nowArtist{display:block;color:#bbb;font-size:13px}nav{display:flex;justify-content:space-around;padding:8px 0}nav button{background:transparent;color:#aaa;font-size:13px;flex:1}nav button.selected{color:white}nav span{display:block;font-size:23px;margin-bottom:3px}#progress{height:2px;background:#555;margin:0 10px}#progressFill{height:100%;width:0;background:white}#player{position:fixed;inset:0;z-index:5;background:linear-gradient(#343d36,#121212 80%);overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:18px}#player[hidden]{display:none}.playerHeader{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:480px}.playerHeader button{background:transparent;font-size:25px}#nowCover{width:min(100%,380px,45vh);height:auto;aspect-ratio:1;flex:none;box-shadow:0 12px 30px #0005;font-size:64px}#details,#timeline,#controls{width:100%;max-width:480px}#now{font-size:25px;overflow-wrap:anywhere}#nowArtist{font-size:16px;margin-top:5px}#seek{width:100%;accent-color:#1ed760}#time{color:#bbb;font-size:13px}#controls{display:flex;justify-content:space-between;align-items:center;gap:4px}#controls button{background:transparent;font-size:20px}#controls button.active{color:#1ed760}#controls #play{background:white;color:black;width:64px;height:64px;font-size:28px}#miniPlay,#miniNext{background:transparent;font-size:20px;padding:8px}button:focus-visible{outline:2px solid #1ed760}body.playerOpen{overflow:hidden}
-#collections{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#collections button{display:flex;align-items:center;gap:6px;font-size:13px}.playlistCover{width:25px;height:25px;flex-basis:25px}.song button.liked,#nowLike.liked{color:#1ed760}#nowLike{float:right;font-size:24px;background:transparent} .song>button:not(.track){padding:7px} 
-#importDialog{color:#f6f6f6;background:#1b1b1b;border:1px solid #424242;border-radius:18px;padding:22px;width:min(680px,calc(100% - 24px));max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
-#artworkDialog::backdrop,#importDialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
-#importDialog h2{margin:0;font-size:24px;letter-spacing:-.5px}
-.importHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#importDialog p{font-size:14px;line-height:1.55;color:#b8b8b8;margin:10px 0 16px}
-#importDialog label{display:block;font-size:14px;font-weight:600;margin:12px 0 7px}
-#importDialog select{font:inherit;width:100%;color:#fff;background:#292929;border:1px solid #444;border-radius:9px;padding:11px;min-width:0}
-#importDialog input[type=file]{display:block;width:100%;background:#292929;border:1px dashed #555;border-radius:10px;padding:10px;color:#ddd;font-size:14px;margin:8px 0}
-#importDialog input::file-selector-button{background:#3e3e3e;color:white;border:0;border-radius:8px;padding:8px;cursor:pointer;margin-right:7px}
-#importDialog a{color:#c2e9d0}
-#importDialog .help{font-size:13px;margin:8px 0 12px}
-#importSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0}
-#importSummary div{background:#262626;padding:12px 8px;border-radius:10px;text-align:center;min-width:0}
-#importSummary strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-#importSummary small{display:block;font-size:11px;margin-top:4px}
-#importSummary div:nth-child(2) strong{color:#7bdfa3}
-#importSummary div:nth-child(3) strong{color:#f3c487}
-#importRows{max-height:320px;overflow:auto;border:1px solid #383838;border-radius:10px}
-.importRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #333}
-.importRow:last-child{border-bottom:0}
-.importRow span:first-child{min-width:0;overflow-wrap:anywhere}
-.importRow strong{font-size:14px;display:block}
-.importRow small{display:block;line-height:1.35}
-.importRow .matchStatus{font-size:11px;text-align:right;color:#efc785;flex:0 0 84px}
-.importRow .matchStatus.matched{color:#8ee3b0}
-.importOptions{margin:12px 0 16px;border-top:1px solid #383838;padding-top:5px}
-#importDialog .check{display:flex;align-items:flex-start;gap:9px;font-size:13px;font-weight:400;line-height:1.4}
-#importDialog .check input{margin:3px 0;accent-color:#1ed760}
-#importDialog .actions{align-items:center}
-#importApply{background:#1ed760;color:#101810;font-weight:700}
-#importMessage{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;color:#f1c785;margin:10px 0}
-#importPage{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px}
-#importPage button{padding:7px 11px;font-size:13px}
-#importLocalCount{font-size:13px;color:#b8b8b8;margin:10px 0 6px}
-#importTrackSearch,#manualSearch{width:100%;font:inherit;background:#292929;border:1px solid #444;color:white;border-radius:9px;padding:11px;margin:4px 0 7px;font-size:16px}
-.importRowActions{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:0 0 112px}
-.importRowActions .matchStatus{flex:none;text-align:right;max-width:112px}
-#importDialog .matchButton{font-size:12px;padding:8px 10px;background:#353535;border:1px solid #515151;border-radius:8px;white-space:nowrap;color:white}
-.importRowActions .matchButton{width:100%;min-height:35px}
-#manualMatchPanel{background:#202020;border:1px solid #555;border-radius:12px;padding:13px;margin:10px 0 14px}
-.manualHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-#manualMatchPanel h3{font-size:17px;margin:0}
-#manualMatchPanel .help{margin:5px 0 10px}
-#manualTrack{display:block;overflow-wrap:anywhere;color:#fff;font-size:15px}
-#manualArtist{display:block;font-size:12px;overflow-wrap:anywhere}
-#manualCandidates{display:grid;gap:5px;max-height:275px;overflow:auto}
-.manualChoice{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #404040;background:#2c2c2c;text-align:left;border-radius:8px;padding:10px;min-height:48px;width:100%;box-sizing:border-box}
-.manualChoice>span:first-child{min-width:0;overflow-wrap:anywhere;flex:1}
-.manualChoice strong,.manualChoice small{display:block}
-.manualChoice strong{font-size:14px}
-.manualChoice small{font-size:12px}
-.manualChoice>span:last-child{flex:none;color:#a3e8bb;font-size:12px}
-#manualPage{display:flex;align-items:center;justify-content:space-between;margin-top:7px;gap:6px}
-#manualPage button,#manualMatchPanel .actions button{font-size:12px;padding:8px 10px}
-#importDialog [hidden],.spotifyAttribution[hidden]{display:none!important}
-#spotifyDirect{background:#222;border:1px solid #3d3d3d;border-radius:12px;padding:14px;margin:12px 0}
-#spotifyDirect h3{font-size:16px;margin:0 0 8px}
-#spotifyDirect p{margin:7px 0 10px}
-#connectSpotify{background:#f2f2f2;color:#161616;font-weight:700;width:100%;border-radius:9px}
-#removeSpotifyData{background:transparent;text-align:left;padding:6px 0;border-radius:4px;text-decoration:underline;font-size:12px;color:#bbb}
-.spotifyAttribution{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px 0;color:#ccc;font-size:11px;text-decoration:underline}
-.spotifyAttribution img{width:76px;height:auto;object-fit:contain;flex:none}
-#nowService,#miniService{margin:3px 0}
-.song>button.openService,.openService{flex:none;background:#292929;color:#e6e6e6;padding:8px 9px;font-size:12px;white-space:nowrap;border-radius:8px}
-#miniService .openService{font-size:19px;min-width:36px;padding:8px}
-#nowService{display:inline-block;margin-top:10px}
-#nowService[hidden],#miniService[hidden]{display:none}
-#serviceDialog{color:#f6f6f6;background:#1b1b1b;border:1px solid #424242;border-radius:18px;padding:20px;width:min(420px,calc(100% - 28px));max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
-#serviceDialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
-#serviceDialog h2{margin:0;font-size:23px;letter-spacing:-.5px}
-#serviceTitle{display:block;font-size:17px;margin-top:14px;overflow-wrap:anywhere}
-#serviceArtist{display:block;margin-top:4px;overflow-wrap:anywhere}
-#serviceChoices{display:grid;gap:8px;margin-top:18px}
-#serviceLinkEditor,#youtubeBeta{margin-top:14px;border-top:1px solid #424242;padding-top:12px}
-#serviceLinkEditor summary,#youtubeBeta summary{cursor:pointer;font-size:14px;font-weight:600;color:#eee}
-#serviceLinkEditor p,#serviceLinkMessage,#youtubeBeta p,#youtubeResultMessage{color:#bbb;font-size:12px;line-height:1.45;margin:10px 0}
-#serviceLinkEditor label,#youtubeBeta label{display:block;font-size:13px;margin:10px 0 5px}
-#serviceLinkEditor select,#serviceLinkEditor input,#youtubeBeta input{width:100%;min-width:0;background:#292929;border:1px solid #484848;border-radius:8px;padding:10px;color:white;font:inherit}
-#serviceLinkEditor .actions,#youtubeBeta .actions{margin-top:9px;gap:6px}
-#serviceLinkEditor button,#youtubeBeta button{font-size:13px;padding:10px}
-#youtubeBeta a,#youtubeResults a{color:#b5e7c7}
-#youtubeResults{border:1px solid #414141;border-radius:10px;margin-top:12px;padding:10px}
-#youtubeResults[hidden]{display:none!important}
-#youtubeResults h3{margin:0;font-size:15px}
-#youtubeResultList{display:grid;gap:7px;max-height:250px;overflow:auto}
-.youtubeResult{display:grid;gap:5px;padding:10px;background:#292929;border-radius:8px;overflow-wrap:anywhere}
-.youtubeResult strong{font-size:13px}.youtubeResult small{font-size:12px}
-.youtubeResult .actions{gap:5px;align-items:center}
-.youtubeResult button{font-size:12px;padding:8px;background:#3a3a3a}
-.youtubeResult a{font-size:12px;padding:6px}
-#serviceSaveLink{background:#1ed760;color:#101810;font-weight:600}
-.serviceChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#2b2b2b;border:1px solid #414141;color:white;border-radius:11px;text-decoration:none;min-height:60px}
-.serviceChoice strong{display:block;font-size:16px}
-.serviceChoice strong img{display:block;width:83px;height:auto}
-.serviceChoice small{display:block;margin-top:3px;color:#b8b8b8;font-size:12px}
-.serviceChoice>span:last-child{color:#aaa;font-size:20px}
-.serviceChoice:focus-visible{outline:2px solid #1ed760;outline-offset:2px}
-@media(max-width:360px){.track{gap:6px}.song>button:not(.track){padding:5px}.song>.openService{font-size:11px;padding:7px 6px}}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#121212">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>PlaylistManager</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
 
-#importHelp{overflow-wrap:anywhere}
-@media(max-width:440px){#importDialog{padding:15px}#importSummary strong{font-size:19px}#importSummary small{font-size:10px}#importDialog h2{font-size:21px}}
-#artworkDialog{color:#f6f6f6;background:#1b1b1b;border:1px solid #424242;border-radius:18px;padding:18px;width:min(620px,calc(100% - 24px));max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
-#artworkDialog h2{font-size:22px;margin:0}
-#artworkDialog p{font-size:13px;color:#bcbcbc;line-height:1.45}
-#artworkDialog [hidden]{display:none!important}
-#artCurrent{width:74px;height:74px;flex:0 0 74px}
-.artCurrentRow{display:flex;align-items:center;gap:12px;margin:12px 0}
-.artCurrentRow>div{min-width:0;overflow-wrap:anywhere}
-#artQuery{width:100%;font:inherit;background:#292929;border:1px solid #484848;border-radius:9px;padding:12px;color:white;margin:6px 0 10px}
-#artResults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.artResult{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:9px;border-radius:10px;gap:5px;background:#292929;border:1px solid #444;min-width:0}
-.artResult img{width:100%;aspect-ratio:1;object-fit:contain;background:#333;border-radius:5px}
-.artResult strong{font-size:13px;overflow-wrap:anywhere}
-.artResult small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
-.artExact{color:#8fe4ab;font-size:12px}
-#artLookup{background:#1ed760;color:#121212;font-weight:700}
-@media(min-width:520px){#artResults{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    #player.immersive {
-        background: #08080c;
-        box-shadow: inset 0 0 65px #a855f7;
-        transition: background 0.5s, box-shadow 0.5s;
-        animation: ambientGlow 5s ease-in-out infinite;
-    }
-    @keyframes ambientGlow {
-        0%, 100% {
+        body {
+            margin: 0;
+            background: #121212;
+            color: #fff;
+            font: 16px system-ui;
+            padding: calc(24px + env(safe-area-inset-top)) 18px calc(155px + env(safe-area-inset-bottom))
+        }
+
+        button, input {
+            font: inherit
+        }
+
+        button {
+            border: 0;
+            color: white;
+            background: #292929;
+            border-radius: 24px;
+            padding: 12px;
+            cursor: pointer
+        }
+
+            button:disabled {
+                opacity: .5
+            }
+
+            button.active, #import {
+                background: #1ed760;
+                color: #111
+            }
+
+        h1 {
+            font-size: 32px;
+            margin: 8px 0 20px
+        }
+
+        .version, #status, small {
+            color: #aaa;
+            font-size: 13px
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        #search {
+            width: 100%;
+            padding: 14px;
+            border: 0;
+            border-radius: 10px;
+            background: #292929;
+            color: white;
+            margin-top: 8px
+        }
+
+        #list {
+            display: grid;
+            gap: 8px;
+            margin-top: 20px
+        }
+
+        .song {
+            display: flex;
+            align-items: center;
+            gap: 4px
+        }
+
+            .song > button:not(.track) {
+                background: transparent;
+                color: #aaa;
+                padding: 10px
+            }
+
+        .track {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-align: left;
+            background: transparent;
+            border-radius: 8px;
+            min-width: 0;
+            padding: 6px
+        }
+
+            .track > span:last-child {
+                min-width: 0;
+                overflow-wrap: anywhere
+            }
+
+            .track small {
+                display: block;
+                margin-top: 4px
+            }
+
+        .cover {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 56px;
+            height: 56px;
+            flex: 0 0 56px;
+            background: #303030;
+            border-radius: 5px;
+            overflow: hidden;
+            color: #aaa
+        }
+
+            .cover img {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover
+            }
+
+        footer {
+            position: fixed;
+            z-index: 3;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #121212;
+            padding: 0 8px env(safe-area-inset-bottom)
+        }
+
+        #mini {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #303030;
+            border-radius: 10px;
+            padding: 8px
+        }
+
+            #mini .cover {
+                width: 44px;
+                height: 44px;
+                flex-basis: 44px
+            }
+
+        #openPlayer {
+            flex: 1;
+            min-width: 0;
+            text-align: left;
+            background: transparent;
+            padding: 4px;
+            overflow-wrap: anywhere
+        }
+
+        #miniArtist, #nowArtist {
+            display: block;
+            color: #bbb;
+            font-size: 13px
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0
+        }
+
+            nav button {
+                background: transparent;
+                color: #aaa;
+                font-size: 13px;
+                flex: 1
+            }
+
+                nav button.selected {
+                    color: white
+                }
+
+            nav span {
+                display: block;
+                font-size: 23px;
+                margin-bottom: 3px
+            }
+
+        #progress {
+            height: 2px;
+            background: #555;
+            margin: 0 10px
+        }
+
+        #progressFill {
+            height: 100%;
+            width: 0;
+            background: white
+        }
+
+        #player {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            background: linear-gradient(#343d36,#121212 80%);
+            overflow: auto;
+            padding: calc(18px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px
+        }
+
+            #player[hidden] {
+                display: none
+            }
+
+        .playerHeader {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 480px
+        }
+
+            .playerHeader button {
+                background: transparent;
+                font-size: 25px
+            }
+
+        #nowCover {
+            width: min(100%,380px,45vh);
+            height: auto;
+            aspect-ratio: 1;
+            flex: none;
+            box-shadow: 0 12px 30px #0005;
+            font-size: 64px
+        }
+
+        #details, #timeline, #controls {
+            width: 100%;
+            max-width: 480px
+        }
+
+        #now {
+            font-size: 25px;
+            overflow-wrap: anywhere
+        }
+
+        #nowArtist {
+            font-size: 16px;
+            margin-top: 5px
+        }
+
+        #seek {
+            width: 100%;
+            accent-color: #1ed760
+        }
+
+        #time {
+            color: #bbb;
+            font-size: 13px
+        }
+
+        #controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px
+        }
+
+            #controls button {
+                background: transparent;
+                font-size: 20px
+            }
+
+                #controls button.active {
+                    color: #1ed760
+                }
+
+            #controls #play {
+                background: white;
+                color: black;
+                width: 64px;
+                height: 64px;
+                font-size: 28px
+            }
+
+        #miniPlay, #miniNext {
+            background: transparent;
+            font-size: 20px;
+            padding: 8px
+        }
+
+        button:focus-visible {
+            outline: 2px solid #1ed760
+        }
+
+        body.playerOpen {
+            overflow: hidden
+        }
+
+        #collections {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 16px
+        }
+
+            #collections button {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 13px
+            }
+
+        .playlistCover {
+            width: 25px;
+            height: 25px;
+            flex-basis: 25px
+        }
+
+        .song button.liked, #nowLike.liked {
+            color: #1ed760
+        }
+
+        #nowLike {
+            float: right;
+            font-size: 24px;
+            background: transparent
+        }
+
+        .song > button:not(.track) {
+            padding: 7px
+        }
+
+        #importDialog {
+            color: #f6f6f6;
+            background: #1b1b1b;
+            border: 1px solid #424242;
+            border-radius: 18px;
+            padding: 22px;
+            width: min(680px,calc(100% - 24px));
+            max-height: calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            overflow: auto
+        }
+
+            #artworkDialog::backdrop, #importDialog::backdrop {
+                background: #000a;
+                backdrop-filter: blur(3px)
+            }
+
+            #importDialog h2 {
+                margin: 0;
+                font-size: 24px;
+                letter-spacing: -.5px
+            }
+
+        .importHead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px
+        }
+
+        #importDialog p {
+            font-size: 14px;
+            line-height: 1.55;
+            color: #b8b8b8;
+            margin: 10px 0 16px
+        }
+
+        #importDialog label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 12px 0 7px
+        }
+
+        #importDialog select {
+            font: inherit;
+            width: 100%;
+            color: #fff;
+            background: #292929;
+            border: 1px solid #444;
+            border-radius: 9px;
+            padding: 11px;
+            min-width: 0
+        }
+
+        #importDialog input[type=file] {
+            display: block;
+            width: 100%;
+            background: #292929;
+            border: 1px dashed #555;
+            border-radius: 10px;
+            padding: 10px;
+            color: #ddd;
+            font-size: 14px;
+            margin: 8px 0
+        }
+
+        #importDialog input::file-selector-button {
+            background: #3e3e3e;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: pointer;
+            margin-right: 7px
+        }
+
+        #importDialog a {
+            color: #c2e9d0
+        }
+
+        #importDialog .help {
+            font-size: 13px;
+            margin: 8px 0 12px
+        }
+
+        #importSummary {
+            display: grid;
+            grid-template-columns: repeat(3,minmax(0,1fr));
+            gap: 6px;
+            margin: 16px 0
+        }
+
+            #importSummary div {
+                background: #262626;
+                padding: 12px 8px;
+                border-radius: 10px;
+                text-align: center;
+                min-width: 0
+            }
+
+            #importSummary strong {
+                display: block;
+                font-size: 22px;
+                font-variant-numeric: tabular-nums
+            }
+
+            #importSummary small {
+                display: block;
+                font-size: 11px;
+                margin-top: 4px
+            }
+
+            #importSummary div:nth-child(2) strong {
+                color: #7bdfa3
+            }
+
+            #importSummary div:nth-child(3) strong {
+                color: #f3c487
+            }
+
+        #importRows {
+            max-height: 320px;
+            overflow: auto;
+            border: 1px solid #383838;
+            border-radius: 10px
+        }
+
+        .importRow {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            border-bottom: 1px solid #333
+        }
+
+            .importRow:last-child {
+                border-bottom: 0
+            }
+
+            .importRow span:first-child {
+                min-width: 0;
+                overflow-wrap: anywhere
+            }
+
+            .importRow strong {
+                font-size: 14px;
+                display: block
+            }
+
+            .importRow small {
+                display: block;
+                line-height: 1.35
+            }
+
+            .importRow .matchStatus {
+                font-size: 11px;
+                text-align: right;
+                color: #efc785;
+                flex: 0 0 84px
+            }
+
+                .importRow .matchStatus.matched {
+                    color: #8ee3b0
+                }
+
+        .importOptions {
+            margin: 12px 0 16px;
+            border-top: 1px solid #383838;
+            padding-top: 5px
+        }
+
+        #importDialog .check {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 1.4
+        }
+
+            #importDialog .check input {
+                margin: 3px 0;
+                accent-color: #1ed760
+            }
+
+        #importDialog .actions {
+            align-items: center
+        }
+
+        #importApply {
+            background: #1ed760;
+            color: #101810;
+            font-weight: 700
+        }
+
+        #importMessage {
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+            font-size: 13px;
+            color: #f1c785;
+            margin: 10px 0
+        }
+
+        #importPage {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            margin-top: 7px
+        }
+
+            #importPage button {
+                padding: 7px 11px;
+                font-size: 13px
+            }
+
+        #importLocalCount {
+            font-size: 13px;
+            color: #b8b8b8;
+            margin: 10px 0 6px
+        }
+
+        #importTrackSearch, #manualSearch {
+            width: 100%;
+            font: inherit;
+            background: #292929;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 9px;
+            padding: 11px;
+            margin: 4px 0 7px;
+            font-size: 16px
+        }
+
+        .importRowActions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 7px;
+            flex: 0 0 112px
+        }
+
+            .importRowActions .matchStatus {
+                flex: none;
+                text-align: right;
+                max-width: 112px
+            }
+
+        #importDialog .matchButton {
+            font-size: 12px;
+            padding: 8px 10px;
+            background: #353535;
+            border: 1px solid #515151;
+            border-radius: 8px;
+            white-space: nowrap;
+            color: white
+        }
+
+        .importRowActions .matchButton {
+            width: 100%;
+            min-height: 35px
+        }
+
+        #manualMatchPanel {
+            background: #202020;
+            border: 1px solid #555;
+            border-radius: 12px;
+            padding: 13px;
+            margin: 10px 0 14px
+        }
+
+        .manualHead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px
+        }
+
+        #manualMatchPanel h3 {
+            font-size: 17px;
+            margin: 0
+        }
+
+        #manualMatchPanel .help {
+            margin: 5px 0 10px
+        }
+
+        #manualTrack {
+            display: block;
+            overflow-wrap: anywhere;
+            color: #fff;
+            font-size: 15px
+        }
+
+        #manualArtist {
+            display: block;
+            font-size: 12px;
+            overflow-wrap: anywhere
+        }
+
+        #manualCandidates {
+            display: grid;
+            gap: 5px;
+            max-height: 275px;
+            overflow: auto
+        }
+
+        .manualChoice {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            border: 1px solid #404040;
+            background: #2c2c2c;
+            text-align: left;
+            border-radius: 8px;
+            padding: 10px;
+            min-height: 48px;
+            width: 100%;
+            box-sizing: border-box
+        }
+
+            .manualChoice > span:first-child {
+                min-width: 0;
+                overflow-wrap: anywhere;
+                flex: 1
+            }
+
+            .manualChoice strong, .manualChoice small {
+                display: block
+            }
+
+            .manualChoice strong {
+                font-size: 14px
+            }
+
+            .manualChoice small {
+                font-size: 12px
+            }
+
+            .manualChoice > span:last-child {
+                flex: none;
+                color: #a3e8bb;
+                font-size: 12px
+            }
+
+        #manualPage {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 7px;
+            gap: 6px
+        }
+
+            #manualPage button, #manualMatchPanel .actions button {
+                font-size: 12px;
+                padding: 8px 10px
+            }
+
+        #importDialog [hidden], .spotifyAttribution[hidden] {
+            display: none !important
+        }
+
+        #spotifyDirect {
+            background: #222;
+            border: 1px solid #3d3d3d;
+            border-radius: 12px;
+            padding: 14px;
+            margin: 12px 0
+        }
+
+            #spotifyDirect h3 {
+                font-size: 16px;
+                margin: 0 0 8px
+            }
+
+            #spotifyDirect p {
+                margin: 7px 0 10px
+            }
+
+        #connectSpotify {
+            background: #f2f2f2;
+            color: #161616;
+            font-weight: 700;
+            width: 100%;
+            border-radius: 9px
+        }
+
+        #removeSpotifyData {
+            background: transparent;
+            text-align: left;
+            padding: 6px 0;
+            border-radius: 4px;
+            text-decoration: underline;
+            font-size: 12px;
+            color: #bbb
+        }
+
+        .spotifyAttribution {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: max-content;
+            max-width: 100%;
+            padding: 4px 0;
+            color: #ccc;
+            font-size: 11px;
+            text-decoration: underline
+        }
+
+            .spotifyAttribution img {
+                width: 76px;
+                height: auto;
+                object-fit: contain;
+                flex: none
+            }
+
+        #nowService, #miniService {
+            margin: 3px 0
+        }
+
+        .song > button.openService, .openService {
+            flex: none;
+            background: #292929;
+            color: #e6e6e6;
+            padding: 8px 9px;
+            font-size: 12px;
+            white-space: nowrap;
+            border-radius: 8px
+        }
+
+        #miniService .openService {
+            font-size: 19px;
+            min-width: 36px;
+            padding: 8px
+        }
+
+        #nowService {
+            display: inline-block;
+            margin-top: 10px
+        }
+
+            #nowService[hidden], #miniService[hidden] {
+                display: none
+            }
+
+        #serviceDialog {
+            color: #f6f6f6;
+            background: #1b1b1b;
+            border: 1px solid #424242;
+            border-radius: 18px;
+            padding: 20px;
+            width: min(420px,calc(100% - 28px));
+            max-height: calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            overflow: auto
+        }
+
+            #serviceDialog::backdrop {
+                background: #000a;
+                backdrop-filter: blur(3px)
+            }
+
+            #serviceDialog h2 {
+                margin: 0;
+                font-size: 23px;
+                letter-spacing: -.5px
+            }
+
+        #serviceTitle {
+            display: block;
+            font-size: 17px;
+            margin-top: 14px;
+            overflow-wrap: anywhere
+        }
+
+        #serviceArtist {
+            display: block;
+            margin-top: 4px;
+            overflow-wrap: anywhere
+        }
+
+        #serviceChoices {
+            display: grid;
+            gap: 8px;
+            margin-top: 18px
+        }
+
+        #serviceLinkEditor, #youtubeBeta {
+            margin-top: 14px;
+            border-top: 1px solid #424242;
+            padding-top: 12px
+        }
+
+            #serviceLinkEditor summary, #youtubeBeta summary {
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 600;
+                color: #eee
+            }
+
+            #serviceLinkEditor p, #serviceLinkMessage, #youtubeBeta p, #youtubeResultMessage {
+                color: #bbb;
+                font-size: 12px;
+                line-height: 1.45;
+                margin: 10px 0
+            }
+
+            #serviceLinkEditor label, #youtubeBeta label {
+                display: block;
+                font-size: 13px;
+                margin: 10px 0 5px
+            }
+
+            #serviceLinkEditor select, #serviceLinkEditor input, #youtubeBeta input {
+                width: 100%;
+                min-width: 0;
+                background: #292929;
+                border: 1px solid #484848;
+                border-radius: 8px;
+                padding: 10px;
+                color: white;
+                font: inherit
+            }
+
+            #serviceLinkEditor .actions, #youtubeBeta .actions {
+                margin-top: 9px;
+                gap: 6px
+            }
+
+            #serviceLinkEditor button, #youtubeBeta button {
+                font-size: 13px;
+                padding: 10px
+            }
+
+            #youtubeBeta a, #youtubeResults a {
+                color: #b5e7c7
+            }
+
+        #youtubeResults {
+            border: 1px solid #414141;
+            border-radius: 10px;
+            margin-top: 12px;
+            padding: 10px
+        }
+
+            #youtubeResults[hidden] {
+                display: none !important
+            }
+
+            #youtubeResults h3 {
+                margin: 0;
+                font-size: 15px
+            }
+
+        #youtubeResultList {
+            display: grid;
+            gap: 7px;
+            max-height: 250px;
+            overflow: auto
+        }
+
+        .youtubeResult {
+            display: grid;
+            gap: 5px;
+            padding: 10px;
+            background: #292929;
+            border-radius: 8px;
+            overflow-wrap: anywhere
+        }
+
+            .youtubeResult strong {
+                font-size: 13px
+            }
+
+            .youtubeResult small {
+                font-size: 12px
+            }
+
+            .youtubeResult .actions {
+                gap: 5px;
+                align-items: center
+            }
+
+            .youtubeResult button {
+                font-size: 12px;
+                padding: 8px;
+                background: #3a3a3a
+            }
+
+            .youtubeResult a {
+                font-size: 12px;
+                padding: 6px
+            }
+
+        #serviceSaveLink {
+            background: #1ed760;
+            color: #101810;
+            font-weight: 600
+        }
+
+        .serviceChoice {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px;
+            background: #2b2b2b;
+            border: 1px solid #414141;
+            color: white;
+            border-radius: 11px;
+            text-decoration: none;
+            min-height: 60px
+        }
+
+            .serviceChoice strong {
+                display: block;
+                font-size: 16px
+            }
+
+                .serviceChoice strong img {
+                    display: block;
+                    width: 83px;
+                    height: auto
+                }
+
+            .serviceChoice small {
+                display: block;
+                margin-top: 3px;
+                color: #b8b8b8;
+                font-size: 12px
+            }
+
+            .serviceChoice > span:last-child {
+                color: #aaa;
+                font-size: 20px
+            }
+
+            .serviceChoice:focus-visible {
+                outline: 2px solid #1ed760;
+                outline-offset: 2px
+            }
+
+        @media(max-width:360px) {
+            .track {
+                gap: 6px
+            }
+
+            .song > button:not(.track) {
+                padding: 5px
+            }
+
+            .song > .openService {
+                font-size: 11px;
+                padding: 7px 6px
+            }
+        }
+
+        #importHelp {
+            overflow-wrap: anywhere
+        }
+
+        @media(max-width:440px) {
+            #importDialog {
+                padding: 15px
+            }
+
+            #importSummary strong {
+                font-size: 19px
+            }
+
+            #importSummary small {
+                font-size: 10px
+            }
+
+            #importDialog h2 {
+                font-size: 21px
+            }
+        }
+
+        #artworkDialog {
+            color: #f6f6f6;
+            background: #1b1b1b;
+            border: 1px solid #424242;
+            border-radius: 18px;
+            padding: 18px;
+            width: min(620px,calc(100% - 24px));
+            max-height: calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            overflow: auto
+        }
+
+            #artworkDialog h2 {
+                font-size: 22px;
+                margin: 0
+            }
+
+            #artworkDialog p {
+                font-size: 13px;
+                color: #bcbcbc;
+                line-height: 1.45
+            }
+
+            #artworkDialog [hidden] {
+                display: none !important
+            }
+
+        #artCurrent {
+            width: 74px;
+            height: 74px;
+            flex: 0 0 74px
+        }
+
+        .artCurrentRow {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 12px 0
+        }
+
+            .artCurrentRow > div {
+                min-width: 0;
+                overflow-wrap: anywhere
+            }
+
+        #artQuery {
+            width: 100%;
+            font: inherit;
+            background: #292929;
+            border: 1px solid #484848;
+            border-radius: 9px;
+            padding: 12px;
+            color: white;
+            margin: 6px 0 10px
+        }
+
+        #artResults {
+            display: grid;
+            grid-template-columns: repeat(2,minmax(0,1fr));
+            gap: 10px;
+            margin-top: 12px
+        }
+
+        .artResult {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            text-align: left;
+            padding: 9px;
+            border-radius: 10px;
+            gap: 5px;
+            background: #292929;
+            border: 1px solid #444;
+            min-width: 0
+        }
+
+            .artResult img {
+                width: 100%;
+                aspect-ratio: 1;
+                object-fit: contain;
+                background: #333;
+                border-radius: 5px
+            }
+
+            .artResult strong {
+                font-size: 13px;
+                overflow-wrap: anywhere
+            }
+
+            .artResult small {
+                font-size: 11px;
+                line-height: 1.35;
+                overflow-wrap: anywhere
+            }
+
+        .artExact {
+            color: #8fe4ab;
+            font-size: 12px
+        }
+
+        #artLookup {
+            background: #1ed760;
+            color: #121212;
+            font-weight: 700
+        }
+
+        @media(min-width:520px) {
+            #artResults {
+                grid-template-columns: repeat(3,minmax(0,1fr))
+            }
+        }
+
+        #player.immersive {
+            background: #08080c;
             box-shadow: inset 0 0 65px #a855f7;
+            transition: background 0.5s, box-shadow 0.5s;
+            animation: ambientGlow 5s ease-in-out infinite;
         }
 
-        50% {
-            box-shadow: inset 0 0 100px #ec4899;
+        @keyframes ambientGlow {
+            0%, 100% {
+                box-shadow: inset 0 0 65px #a855f7;
+            }
+
+            50% {
+                box-shadow: inset 0 0 100px #ec4899;
+            }
         }
-    }
-    
-</style>
+
+        #player.immersive.reactive {
+            animation: none;
+            transition: none;
+            box-shadow: inset 0 0 var(--glow-size, 65px) #a855f7;
+        }
+
+        #player.immersive #nowCover {
+            animation: coverFloat 6s ease-in-out infinite;
+            box-shadow: 0 0 45px #a855f766;
+        }
+
+        @keyframes coverFloat {
+            0%, 100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-8px) scale(1.04);
+            }
+        }
+    </style>
 </head>
 <body>
 <div class="version">PlaylistManager · v0.5.4</div>
@@ -260,13 +1285,81 @@
 <script>
 (()=>{
  const get=id=>document.getElementById(id), audio=get('audio');
+    let audioContext;
+    let analyser;
+    let frequencyData;
+    let lightingFrame=0;
+    async function setupAnalyser(){
+    if (!audioContext){
+    audioContext=new AudioContext();
+    }
+
+    await audioContext.resume();
+
+    if(!analyser){
+    analyser=audioContext.createAnalyser();
+    analyser.fftSize=2048;
+
+    const source=audioContext.createMediaElementSource(audio);
+    source.connect(analyser);
+    analyser.connect(audioContext.destination);
+
+    frequencyData=new Uint8Array(analyser.frequencyBinCount);
+    }
+    }
+    
+    function getBass(){
+    analyser.getByteFrequencyData(frequencyData);
+
+    let total=0;
+
+    for(let i=1; i<=6; i++){
+    total +=frequencyData[i];
+    }
+
+    return total /6 /255;
+
+    }
+
+    function updateLighting() {
+    cancelAnimationFrame(lightingFrame);
+    const player = get('player');
+
+    if (player.hidden || !player.classList.contains('immersive')) {
+        return;
+    }
+
+    const bass = audio.paused ? 0 : getBass();
+
+    player.style.setProperty('--glow-size', (30 + bass * 85) + 'px');
+
+    lightingFrame = requestAnimationFrame(updateLighting);
+}
+
  function show(open){get('player').hidden=!open;document.body.classList.toggle('playerOpen',open);if(open)get('closePlayer').focus();else get('openPlayer').focus()}
  get('openPlayer').onclick=get('playerNav').onclick=()=>show(true);
  get('miniCover').onclick=()=>show(true);
  get('closePlayer').onclick=()=>show(false);
- get('immersiveToggle').onclick=()=>{
-get('player').classList.toggle('immersive');
-    };
+get('immersiveToggle').onclick = async () => {
+    const player = get('player');
+    const enabled = player.classList.toggle('immersive');
+
+    if (enabled) {
+        try {
+            await setupAnalyser();
+
+            if (!player.hidden && player.classList.contains('immersive')) {
+                player.classList.add('reactive');
+                updateLighting();
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    } else {
+    cancelAnimationFrame(lightingFrame);
+    player.classList.remove('reactive');
+    }
+};
  get('miniPlay').onclick=()=>get('play').click();
  get('miniNext').onclick=()=>get('next').click();
  get('libraryNav').onclick=()=>{if(typeof choose==='function')choose('all');get('heading').textContent='Your Library';get('search').value='';get('search').dispatchEvent(new Event('input'));get('libraryNav').classList.add('selected');get('searchNav').classList.remove('selected');window.scrollTo(0,0)};
