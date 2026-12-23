@@ -1221,6 +1221,21 @@
                     grid-column: 2;
                 }
         }
+        #player #immersiveToggle {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            border: 1px solid #ffffff40;
+            border-radius: 8px;
+            background: #ffffff0d;
+            padding: 10px 14px;
+        }
+
+        #player.immersive #immersiveToggle{
+            background: #ffffff;
+            color: #08080c;
+        }
     </style>
 </head>
 <body>
@@ -1371,7 +1386,32 @@
     return total /6 /255;
 
     }
+    let spectrumColor='#c084fc';
+    function updateSpectrumColor(){
+    const img=get('nowCover').querySelector('img');
+    spectrumColor='#c084fc';
 
+    if(!img?.complete || !img.naturalWidth) return;
+
+    try{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=1;
+
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, 1, 1);
+
+    const[r, g, b]=ctx.getImageData(0, 0, 1, 1).data;
+
+    spectrumColor = 'rgb(' + r + ', ' + g + ', ' + b + ')';
+    } catch(error){
+    console.warn(error);
+    }
+    }
+
+    new MutationObserver(updateSpectrumColor).observe(
+    get('nowCover'),
+    { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'src'] }
+    );
     function drawSpectrum() {
     const canvas = get('spectrum');
     const ctx = canvas.getContext('2d');
@@ -1381,7 +1421,7 @@
     const bars = 48;
     const spacing = canvas.width / bars;
 
-    ctx.fillStyle = '#c084fc';
+    ctx.fillStyle = spectrumColor;
 
     for (let i = 0; i < bars; i++) {
         const index = 1 + Math.floor((i / 47) ** 2 * 180);
