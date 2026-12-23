@@ -1325,16 +1325,8 @@
         #player.immersive[data-view="lyrics"] #nowCover {
             width: min(44vw, 180px, 24vh);
         }
-        #player.immersive[data-view="cinema"] #nowCover {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            border-radius: 0;
-            box-shadow: none;
-            pointer-events: none;
-        }
-        #player.immersive[data-view="lyrics"] #nowCover::after{
+        
+        #player.immersive[data-view="cinema"] #nowCover::after{
             content: "";
             position: absolute;
             inset: 0;
@@ -1359,10 +1351,7 @@
         #player.immersive[data-view="cinema"]{
             justify-content: flex-end;
         }
-            #player.immersive[data-view="cinema"] #nowCover {
-                outline: 5px solid red;
-                outline-offset: -8px;
-            }
+            
     </style>
 </head>
 <body>
