@@ -1353,8 +1353,8 @@
         }
          @media (min-width: 900px){
              #player.immersive[data-view="cinema"] #nowCover{
-                 width: calc(100%-24px);
-                 height: calc(100%-24px);
+                 width: calc(100% - 24px);
+                 height: calc(100% - 24px);
                  align-self: stretch;
                  box-sizing: border-box;
 
@@ -1363,7 +1363,21 @@
                 object-fit: contain;
             }
          }
-        
+        @media (max-width: 899px){
+            #player.immersive[data-view="cinema"] #nowCover {
+                position: absolute;
+                inset: 8px;
+                width: calc(100% - 16px);
+                height: calc(100% - 16px);
+                align-self: stretch;
+                box-sizing: border-box;
+                
+            }
+                #player.immersive[data-view="cinema"] #nowCover img{
+                    object-fit: cover;
+                }
+
+        }
     </style>
 </head>
 <body>
