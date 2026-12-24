@@ -1351,7 +1351,19 @@
         #player.immersive[data-view="cinema"]{
             justify-content: flex-end;
         }
-            
+         @media (min-width: 900px){
+             #player.immersive[data-view="cinema"] #nowCover{
+                 width: calc(100%-24px);
+                 height: calc(100%-24px);
+                 align-self: stretch;
+                 box-sizing: border-box;
+
+             }
+            #player.immersive[data-view="cinema"] #nowCover img{
+                object-fit: contain;
+            }
+         }
+        
     </style>
 </head>
 <body>
