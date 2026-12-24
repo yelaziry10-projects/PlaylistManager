@@ -1325,45 +1325,42 @@
         #player.immersive[data-view="lyrics"] #nowCover {
             width: min(44vw, 180px, 24vh);
         }
-        
-        #player.immersive[data-view="cinema"] #nowCover::after{
+
+        #player.immersive[data-view="cinema"] #nowCover::after {
             content: "";
             position: absolute;
             inset: 0;
-            background: linear-gradient(
-                #0008,
-            transparent 35%,
-            #0005 55%,
-            #000 100%
-            );
+            background: linear-gradient( #0008, transparent 35%, #0005 55%, #000 100% );
         }
+
         #player.immersive[data-view="cinema"]
-        :is(.playerHeader, #details, #timeline, #controls){
+        :is(.playerHeader, #details, #timeline, #controls) {
             position: relative;
             z-index: 1;
-
         }
-        #player.immersive[data-view="cinema"] .playerHeader{
+
+        #player.immersive[data-view="cinema"] .playerHeader {
             margin-bottom: auto;
-
         }
 
-        #player.immersive[data-view="cinema"]{
+        #player.immersive[data-view="cinema"] {
             justify-content: flex-end;
         }
-         @media (min-width: 900px){
-             #player.immersive[data-view="cinema"] #nowCover{
-                 width: calc(100% - 24px);
-                 height: calc(100% - 24px);
-                 align-self: stretch;
-                 box-sizing: border-box;
 
-             }
-            #player.immersive[data-view="cinema"] #nowCover img{
-                object-fit: contain;
+        @media (min-width: 900px) {
+            #player.immersive[data-view="cinema"] #nowCover {
+                width: calc(100% - 24px);
+                height: calc(100% - 24px);
+                align-self: stretch;
+                box-sizing: border-box;
             }
-         }
-        @media (max-width: 899px){
+
+                #player.immersive[data-view="cinema"] #nowCover img {
+                    object-fit: contain;
+                }
+        }
+
+        @media (max-width: 899px) {
             #player.immersive[data-view="cinema"] #nowCover {
                 position: absolute;
                 inset: 8px;
@@ -1371,12 +1368,11 @@
                 height: calc(100% - 16px);
                 align-self: stretch;
                 box-sizing: border-box;
-                
             }
-                #player.immersive[data-view="cinema"] #nowCover img{
+
+                #player.immersive[data-view="cinema"] #nowCover img {
                     object-fit: cover;
                 }
-
         }
     </style>
 </head>
@@ -1406,6 +1402,7 @@
         <canvas id="spectrum" width="720" height="120" aria-hidden="true"></canvas><section id="lyricsPanel">
             <p id="lyricsLine">No lyrics available</p>
             <button id="importLyrics" type="button">Import lyrics</button>
+            <button id="findLyrics" type="button" hidden disabled>Find lyrics automatically</button>
             <p id="lyricsStatus" role="status"></p>
             <input id="lyricsFile" type="file" accept=".lrc" hidden>
         </section><div id="timeline"><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback position"><div id="time">0:00 / 0:00</div></div>
@@ -1806,7 +1803,37 @@
         get('lyricsStatus').textContent = message;
         status(message);
         }
+        get('findLyrics').onclick=async()=>{
+        const song=songs.find(s=>s.id===current);
+        if(!song) return;
+        const params=new URLSearchParams({
+        track_name: song.name,
+        artist_name: song.artist,
+        album_name: song.album || ''
+        });
+        if(Number.isFinite(audio.duration)) {
+        params.set('duration', Math.round(audio.duration));
+        }
+        const response=await fetch(
+        lyricsEndpoint + '?' + params.toString()
+        );
 
+        if(!response.ok){
+        lyricsStatus('Lyrics lookup failed');
+        return;
+        }
+        const data=await response.json();
+        if (!data.syncedLyrics) {
+        lyricsStatus('No synchronized lyrics found');
+        return;
+        }
+
+        const lyrics = parseLrc(data.syncedLyrics);
+
+        await save({...song, syncedLyrics: lyrics});
+        await refresh();
+        updateLyrics();
+        };
         get('importLyrics').onclick = () => {
         if (busy) {
         lyricsStatus('Please wait for the current operation to finish.');
