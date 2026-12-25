@@ -1,0 +1,29 @@
+{
+  "name": "playlistmanager-ios",
+  "version": "1.0.0",
+  "description": "A Spotify-inspired local music player built with C++ and Qt 6, featuring custom playlists, automatic album artwork, playback queues and persistent library management. PlaylistManager is an independent music player and is not affiliated with, endorsed by, or sponsored by Spotify.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "node build-web.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yelaziry10-projects/PlaylistManager.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/yelaziry10-projects/PlaylistManager/issues"
+  },
+  "homepage": "https://github.com/yelaziry10-projects/PlaylistManager#readme",
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

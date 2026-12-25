@@ -1,0 +1,38 @@
+name: iOS Build
+
+on:
+push:
+branches:
+-v0.7.0-iOS
+
+permissions:
+contents: read
+
+jobs:
+build:
+runs-on: xcode-27;
+timeout-minutes: 20
+
+steps:
+-uses: actions/checkout@v7
+
+-uses: actions/setup-node@v7
+with:
+node-version: 26
+
+-name: Install dependencies
+run: npm ci
+
+-name: Build web assets
+run: npx cap sync iOS
+
+-name: compile iOS application
+
+run: |
+xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
