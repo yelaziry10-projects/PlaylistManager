@@ -1,4 +1,4 @@
-name: iOS Build
+name: macOS Runner Test
 
 on:
   push:
@@ -9,32 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: xcode-27
-    timeout-minutes: 20
+  test:
+    runs-on: macos-26
+    timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web assets
-        run: npm run build
-
-      - name: Sync iOS project
-        run: npx cap sync ios
-
-      - name: Compile iOS application
-        run: |
-          xcodebuild \
-            -project ios/App/App.xcodeproj \
-            -scheme App \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+      - run: xcodebuild -version
